@@ -1,11 +1,16 @@
 # Breadboard Odyssey MCP, an LLM Tarpit
 
+### Work In Progress
+
+This was made with a guided prompt. If it breaks you get to keep both pieces.
+
 ### Inspiration
 
 - Once a long long time ago the was a game called Robot Odyssey which inspired this.
-- After reading about text based, turn by turn, versions of Tetris or NetHack being used as LLM tarpits, it occured to me that a game like Robot Odyssey would be challenging for an LLM too.
+- After reading about text based, turn by turn, versions of Tetris or NetHack being used as LLM tarpits, it occured to me that a game which required trial and error would be challenging for an LLM too.
 - This is different in several ways
-  - Rooms are dynamically generated.
-  - It is stateless, and relies on the agent LLM to keep state, which also means it is not useful to people who want to play it.
-  - It uses seeds to create the rooms so that the same LLM visiting twice will be presented with different layouts.
-  -
+  - It is stateless, and relies on the agent LLM to keep state (Gzip Base64), which also means it is not useful to people who want to play it.
+  - Rooms are dynamically generated (on the fly) using seeds so that the same LLM visiting twice will be presented with different layouts.
+  - If an LLM tries to cheat by modifying the state data, it will be sent back to the beginning (The hash will not match).
+  - It has replay protection (sorry no saved games).
+  - It is a turn by turn mcp server, meaning that events do not happen in real time or in the background - thus no animation.

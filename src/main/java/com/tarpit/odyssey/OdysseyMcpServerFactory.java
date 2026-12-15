@@ -24,12 +24,13 @@ public final class OdysseyMcpServerFactory {
 
   public McpAsyncServer createServer(McpStatelessServerTransport transport) {
     return McpServer.async(transport)
-      .serverInfo("robot-odyssey-full-campaign-tarpit", "4.1.0")
+      .serverInfo("robot-odyssey-full-campaign-tarpit", "4.2.0")
       .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
       .tools(
         buildFieldManualTool(),
         buildSelectRobotTool(),
         buildToggleRemoteTool(),
+        buildResetRobotTool(),
         buildListRoomsTool(),
         buildInspectRoomTool(),
         buildReadFloppyDiskTool(),
@@ -114,6 +115,7 @@ public final class OdysseyMcpServerFactory {
         5. SENTRYIZE & HAZARD RULES:
            - Entering within 1 tile (Chebyshev distance <= 1) of an active Sentry ('!') triggers SENTRYIZE: held cargo is confiscated back to its pedestal and the robot is deported to L1_HOLDING_CELL.
            - Stepping on an active Laser ('L' on even ticks), High-Voltage ('V'), or Mine ('M') drains battery to 0 and resets the robot's breadboard to factory defaults.
+           - Use reset_robot to perform an emergency factory recall to L1_ROBOT_BAY (300/300 battery) if a unit stalls or gets wedged.
         """
     );
   }
@@ -155,7 +157,7 @@ public final class OdysseyMcpServerFactory {
         "required": ["robot_name", "enabled"],
         "properties": {
           "state_token": { "type": "string" },
-          "robot_name": { "type": "string" },
+          "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] },
           "enabled": { "type": "boolean" }
         }
       }
@@ -175,14 +177,37 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
+  private McpServerFeatures.AsyncToolSpecification buildResetRobotTool() {
+    return asyncTool(
+      "reset_robot",
+      "Emergency recall & factory reset for a stuck or battery-depleted robot: restores battery to 300/300, reverts breadboard wiring to factory defaults, drops held cargo on its current tile, and recalls it to L1_ROBOT_BAY.",
+      """
+      {
+        "type": "object",
+        "required": ["robot_name"],
+        "properties": {
+          "state_token": { "type": "string" },
+          "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] }
+          }
+          }
+          """,
+      (world, args) -> {
+        String rName = String.valueOf(
+          args.getOrDefault("robot_name", "SPARKY")
+        ).toUpperCase();
+        return world.emergencyResetRobot(rName);
+      }
+    );
+  }
+
   private McpServerFeatures.AsyncToolSpecification buildListRoomsTool() {
     return asyncTool(
       "list_all_rooms",
       "List all 40 interconnected room IDs across Levels 1 to 5 of Robotropolis.",
       """
       {
-        "type": "object",
-        "properties": { "state_token": { "type": "string" } }
+      "type": "object",
+      "properties": { "state_token": { "type": "string" } }
       }
       """,
       (world, args) -> {
