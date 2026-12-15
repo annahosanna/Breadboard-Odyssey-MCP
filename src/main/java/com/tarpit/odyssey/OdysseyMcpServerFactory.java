@@ -24,9 +24,10 @@ public final class OdysseyMcpServerFactory {
 
   public McpAsyncServer createServer(McpStatelessServerTransport transport) {
     return McpServer.async(transport)
-      .serverInfo("robot-odyssey-full-campaign-tarpit", "4.0.0")
+      .serverInfo("robot-odyssey-full-campaign-tarpit", "4.1.0")
       .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
       .tools(
+        buildFieldManualTool(),
         buildSelectRobotTool(),
         buildToggleRemoteTool(),
         buildListRoomsTool(),
@@ -40,6 +41,81 @@ public final class OdysseyMcpServerFactory {
         buildRunTicksTool()
       )
       .build();
+  }
+
+  private McpServerFeatures.AsyncToolSpecification buildFieldManualTool() {
+    return asyncTool(
+      "get_field_manual",
+      "Read the complete Robotropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, and Sentryize rules.",
+      """
+      {
+        "type": "object",
+        "properties": { "state_token": { "type": "string" } }
+      }
+      """,
+      (world, args) ->
+        """
+        === ROBOT ODYSSEY: OFFICIAL ROBOTROPOLIS FIELD MANUAL ===
+
+        1. MAP SYMBOLS & TILES:
+           # = Solid Wall (triggers BUMP_N/S/E/W)
+           . = Open Walkable Floor
+           * = Collectible Item, Key, or Crystal
+           S = SPARKY (Autonomous Robot #1)
+           C = CHECKERS (Autonomous Robot #2)
+           N = SCANNER (Autonomous Robot #3)
+           B = STREETBOT (Rescued Autonomous Robot #4)
+           ! = Active Patrolling Sentry or Ampire Bot
+           E = East Room Exit Portal
+           W = West Room Exit Portal (or Counterweight Scale in L5_PINTO_GARAGE)
+           A = Ampire Neutralization Pedestal (drop BLACK_CRYSTAL here)
+           O = Subway Turnstile Slot (drop SUBWAY_TOKEN here to unlock North exit for 8 ticks)
+           R = Crystal Battery Recharging Station (restores battery to 300/300)
+           I = Floppy Disk Terminal (call read_floppy_disk when standing on or adjacent)
+           D = Bureau-bo-crat Permit Desk (stamps F12_BASE_FORM into F12_STAMPED)
+           F = MCC Colored Force Field (blocks SPARKY and any robot carrying cargo)
+           U = Streetbot Detention Release Pad (step on with MCC_KEY to rescue STREETBOT)
+           V = Live High-Voltage Busbar (LETHAL: drains battery and resets wiring)
+           ^ = Ventilation Updraft Fan (pushes robot 1 tile North each tick)
+           M = Proximity Mine (LETHAL on contact; triggers MINE_SENSOR when adjacent)
+           L = Phased Laser Grid (LETHAL on EVEN global ticks: tick % 2 == 0; safe on ODD ticks)
+           K = MCC Sentry Kill-Switch (permanently disables all Sentries)
+           G = Skyway Signal Grid Pad (pulse ANTENNA_TX while standing here to activate skybridge)
+           P = Stalled Ford Pinto (engage GRABBER=1 while thrusting into it to tow onto Scale 'W')
+           T = Surface Transporter (step on while holding RESONANCE_CRYSTAL to win)
+           1 = Pressure / MCC Quadrant Switch #1
+           2 = Pressure / MCC Quadrant Switch #2
+           3 = MCC Quadrant Switch #3
+           4 = MCC Quadrant Switch #4
+
+        2. HARDWARE INPUT PINS (SENSORS):
+           BUMP_N, BUMP_S, BUMP_E, BUMP_W : HIGH (1) when adjacent tile in that direction is a wall ('#').
+           KEY_SENSOR                     : HIGH (1) when standing on a key, token, form, or shield ('*').
+           CRYSTAL_SENSOR                 : HIGH (1) when standing on BLACK_CRYSTAL or RESONANCE_CRYSTAL ('*').
+           SENTRY_RADAR                   : HIGH (1) when an active Sentry is within 3 tiles (Manhattan distance).
+           MINE_SENSOR                    : HIGH (1) when orthogonally adjacent to a Proximity Mine ('M').
+           ANTENNA_RX                     : HIGH (1) when ANY robot across any room fired ANTENNA_TX on the previous tick.
+           CLOCK_PULSE                    : Alternates HIGH (1) on ODD ticks and LOW (0) on EVEN ticks.
+
+        3. HARDWARE OUTPUT PINS (ACTUATORS):
+           THRUST_N, THRUST_S, THRUST_E, THRUST_W : Moves robot 1 tile per tick in that direction (opposite thrusters cancel out).
+           GRABBER                                : Transitioning/holding HIGH (1) on '*' picks up item; setting LOW (0) drops held item on current tile.
+           ANTENNA_TX                             : Broadcasts global radio pulse to all robots' ANTENNA_RX pins and activates train/skybridge pads.
+
+        4. LOGIC GATES & 8-PIN CUSTOM CHIPS:
+           AND      : 1 if and only if inA=1 AND inB=1
+           OR       : 1 if and only if inA=1 OR inB=1
+           NOT      : 1 if and only if inA=0 (leave inB omitted/null)
+           XOR      : 1 if and only if inA != inB
+           FLIPFLOP : SR Latch (inA=SET -> 1, inB=RESET -> 0; RESET dominates when both are 1)
+           ONE_SHOT : Emits a single-tick HIGH (1) pulse on the rising edge when inA transitions 0 -> 1
+           CUSTOM IC: Burn up to 8 gates with burn_custom_chip (referencing IN_1..IN_4) and seat with install_custom_chip (exposes <NAME>:OUT_1..OUT_4).
+
+        5. SENTRYIZE & HAZARD RULES:
+           - Entering within 1 tile (Chebyshev distance <= 1) of an active Sentry ('!') triggers SENTRYIZE: held cargo is confiscated back to its pedestal and the robot is deported to L1_HOLDING_CELL.
+           - Stepping on an active Laser ('L' on even ticks), High-Voltage ('V'), or Mine ('M') drains battery to 0 and resets the robot's breadboard to factory defaults.
+        """
+    );
   }
 
   private McpServerFeatures.AsyncToolSpecification buildSelectRobotTool() {
@@ -134,12 +210,12 @@ public final class OdysseyMcpServerFactory {
       "View the schematic map, directional exits, and objective for any of the 40 Robotropolis rooms.",
       """
       {
-        "type": "object",
-        "required": ["room_id"],
-        "properties": {
-          "state_token": { "type": "string" },
-          "room_id": { "type": "string" }
-        }
+      "type": "object",
+      "required": ["room_id"],
+      "properties": {
+      "state_token": { "type": "string" },
+      "room_id": { "type": "string" }
+      }
       }
       """,
       (world, args) -> {
@@ -172,8 +248,8 @@ public final class OdysseyMcpServerFactory {
       "Read the terminal floppy disk ('I') when the active robot is standing on or adjacent to it.",
       """
       {
-        "type": "object",
-        "properties": { "state_token": { "type": "string" } }
+      "type": "object",
+      "properties": { "state_token": { "type": "string" } }
       }
       """,
       (world, args) -> world.readFloppyDiskAtActiveRobot()
@@ -186,15 +262,15 @@ public final class OdysseyMcpServerFactory {
       "Solder a logic gate (AND, OR, NOT, XOR, FLIPFLOP, ONE_SHOT) onto the active robot's breadboard.",
       """
       {
-        "type": "object",
-        "required": ["gate_id", "type", "in_a"],
-        "properties": {
-          "state_token": { "type": "string" },
-          "gate_id": { "type": "string" },
-          "type": { "type": "string", "enum": ["AND", "OR", "NOT", "XOR", "FLIPFLOP", "ONE_SHOT"] },
-          "in_a": { "type": "string" },
-          "in_b": { "type": "string" }
-        }
+      "type": "object",
+      "required": ["gate_id", "type", "in_a"],
+      "properties": {
+      "state_token": { "type": "string" },
+      "gate_id": { "type": "string" },
+      "type": { "type": "string", "enum": ["AND", "OR", "NOT", "XOR", "FLIPFLOP", "ONE_SHOT"] },
+      "in_a": { "type": "string" },
+      "in_b": { "type": "string" }
+      }
       }
       """,
       (world, args) -> {
@@ -216,12 +292,12 @@ public final class OdysseyMcpServerFactory {
       "Desolder a logic gate from the currently selected robot.",
       """
       {
-        "type": "object",
-        "required": ["gate_id"],
-        "properties": {
-          "state_token": { "type": "string" },
-          "gate_id": { "type": "string" }
-        }
+      "type": "object",
+      "required": ["gate_id"],
+      "properties": {
+      "state_token": { "type": "string" },
+      "gate_id": { "type": "string" }
+      }
       }
       """,
       (world, args) ->
@@ -236,49 +312,44 @@ public final class OdysseyMcpServerFactory {
       "Burn a reusable 8-pin custom IC package from up to 8 internal gates (referencing IN_1..IN_4) and expose up to 4 output gate IDs.",
       """
       {
-        "type": "object",
-        "required": ["chip_name", "input_aliases", "output_gate_ids", "gates"],
-        "properties": {
-          "state_token": { "type": "string" },
-          "chip_name": { "type": "string" },
-          "input_aliases": { "type": "array", "items": { "type": "string" }, "maxItems": 4 },
-          "output_gate_ids": { "type": "array", "items": { "type": "string" }, "maxItems": 4 },
-          "gates": {
-            "type": "array",
-            "maxItems": 8,
-            "items": {
-              "type": "object",
-              "required": ["id", "type", "in_a"],
-              "properties": {
-                "id": { "type": "string" },
-                "type": { "type": "string" },
-                "in_a": { "type": "string" },
-                "in_b": { "type": "string" }
-              }
-            }
-          }
-        }
+      "type": "object",
+      "required": ["chip_name", "input_aliases", "output_gate_ids", "gates"],
+      "properties": {
+      "state_token": { "type": "string" },
+      "chip_name": { "type": "string" },
+      "input_aliases": { "type": "array", "items": { "type": "string" }, "maxItems": 4 },
+      "output_gate_ids": { "type": "array", "items": { "type": "string" }, "maxItems": 4 },
+      "gates": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+      "type": "object",
+      "required": ["id", "type", "in_a"],
+      "properties": {
+      "id": { "type": "string" },
+      "type": { "type": "string" },
+      "in_a": { "type": "string" },
+      "in_b": { "type": "string" }
+      }
+      }
+      }
+      }
       }
       """,
       (world, args) -> {
         String chipName = String.valueOf(args.get("chip_name")).toUpperCase();
-        List<String> inputs = (
-          (List<Object>) args.getOrDefault("input_aliases", List.of())
-        )
+        List inputs = ((List) args.getOrDefault("input_aliases", List.of()))
           .stream()
           .map(String::valueOf)
           .toList();
-        List<String> outputs = (
-          (List<Object>) args.getOrDefault("output_gate_ids", List.of())
-        )
+        List outputs = ((List) args.getOrDefault("output_gate_ids", List.of()))
           .stream()
           .map(String::valueOf)
           .toList();
         List<Map<String, Object>> rawGates = (List<
           Map<String, Object>
         >) args.getOrDefault("gates", List.of());
-
-        List<Gate> parsedGates = new ArrayList<>();
+        List parsedGates = new ArrayList<>();
         for (Map<String, Object> g : rawGates) {
           parsedGates.add(
             new Gate(

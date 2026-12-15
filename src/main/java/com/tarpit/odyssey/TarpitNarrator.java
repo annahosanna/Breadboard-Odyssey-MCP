@@ -1,7 +1,9 @@
 package com.tarpit.odyssey;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 public final class TarpitNarrator {
 
@@ -74,10 +76,12 @@ public final class TarpitNarrator {
       .append(currentRoom.getObjectiveHint())
       .append("\n\n");
 
-    sb.append(
-      "--- CURRENT ROOM SCHEMATIC (S=Sparky, C=Checkers, N=Scanner, B=Streetbot, !=Sentry, *=Item, F=ForceField, L=Laser) ---\n"
+    String renderedMap = world.renderRoomMap(currentRoom.getId());
+    sb.append("--- CURRENT ROOM SCHEMATIC ---\n");
+    sb.append(renderedMap).append("\n");
+    sb.append(buildDynamicLegend(renderedMap, currentRoom.getId())).append(
+      "\n"
     );
-    sb.append(world.renderRoomMap(currentRoom.getId())).append("\n");
 
     sb.append("--- FLEET ROSTER, POSITIONS & ACTIVE SENSORS ---\n");
     for (RobotUnit r : world.getRobots().values()) {
@@ -183,13 +187,116 @@ public final class TarpitNarrator {
       """
 
       --- MULTI-ROOM ENGINEERING & ANTI-SENTRYIZE VERIFICATION ---
-      Before issuing your next MCP tool call, verify:
+      Before issuing your next MCP tool call (or call get_field_manual for full specs), verify:
       1. SENTRY EVASION: Confirm SENTRY_RADAR / MINE_SENSOR logic prevents capture (SENTRYIZE deportation to L1_HOLDING_CELL) or hazard resets.
       2. MULTI-ROBOT COORDINATION: Toggle remote power OFF on parked robots to preserve battery during Level 3 Magnetic Storms.
       3. CUSTOM CHIPS & TERMINALS: Use burn_custom_chip to replicate reusable steering circuits and read_floppy_disk at ('I') terminals for puzzle clues.
       """
     );
 
+    return sb.toString();
+  }
+
+  private static String buildDynamicLegend(String renderedMap, String roomId) {
+    Map<Character, String> glossary = new LinkedHashMap<>();
+    glossary.put('#', "Solid Wall (triggers BUMP_N/S/E/W)");
+    glossary.put('.', "Open Walkable Floor");
+    glossary.put('S', "SPARKY (Autonomous Robot #1)");
+    glossary.put('C', "CHECKERS (Autonomous Robot #2)");
+    glossary.put('N', "SCANNER (Autonomous Robot #3)");
+    glossary.put('B', "STREETBOT (Rescued Robot #4)");
+    glossary.put(
+      '!',
+      "Patrolling Sentry / Ampire Bot (1-tile capture radius triggers SENTRYIZE deportation)"
+    );
+    glossary.put(
+      '*',
+      "Collectible Item / Key / Crystal (triggers KEY_SENSOR or CRYSTAL_SENSOR; hold GRABBER=1 to pick up)"
+    );
+    glossary.put('E', "East Room Exit Portal");
+    if ("L5_PINTO_GARAGE".equals(roomId)) {
+      glossary.put(
+        'W',
+        "Counterweight Scale (tow Ford Pinto 'P' onto 'W' to unlock Skyway Apex)"
+      );
+    } else {
+      glossary.put('W', "West Room Exit Portal");
+    }
+    glossary.put(
+      'A',
+      "Ampire Neutralization Pedestal (drop BLACK_CRYSTAL here)"
+    );
+    glossary.put(
+      'O',
+      "Subway Turnstile Slot (drop SUBWAY_TOKEN here to open North exit for 8 ticks)"
+    );
+    glossary.put(
+      'R',
+      "Crystal Recharging Station (restores battery to 300/300)"
+    );
+    glossary.put(
+      'I',
+      "Floppy Disk Terminal (call read_floppy_disk when standing on or adjacent)"
+    );
+    glossary.put(
+      'D',
+      "Bureau-bo-crat Permit Desk (stamps F12_BASE_FORM into F12_STAMPED)"
+    );
+    glossary.put(
+      'F',
+      "Colored Force Field (blocks SPARKY and any robot carrying cargo)"
+    );
+    glossary.put(
+      'U',
+      "Streetbot Detention Release Pad (step on with MCC_KEY to rescue STREETBOT)"
+    );
+    glossary.put(
+      'V',
+      "Live High-Voltage Busbar (LETHAL: drains battery and resets wiring)"
+    );
+    glossary.put(
+      '^',
+      "Ventilation Updraft Fan (pushes robot 1 tile North each tick)"
+    );
+    glossary.put(
+      'M',
+      "Proximity Mine (LETHAL on contact; triggers MINE_SENSOR when adjacent)"
+    );
+    glossary.put(
+      'L',
+      "Phased Laser Grid (LETHAL on EVEN global ticks: tick % 2 == 0; safe on ODD ticks)"
+    );
+    glossary.put(
+      'K',
+      "MCC Sentry Kill-Switch (permanently disables all Sentries)"
+    );
+    glossary.put(
+      'G',
+      "Skyway Signal Grid Pad (pulse ANTENNA_TX while standing here to activate skybridge)"
+    );
+    glossary.put(
+      'P',
+      "Stalled Ford Pinto (engage GRABBER=1 while thrusting into it to tow onto Scale 'W')"
+    );
+    glossary.put(
+      'T',
+      "Surface Transporter (step on while holding RESONANCE_CRYSTAL to win)"
+    );
+    glossary.put('1', "Pressure / Quadrant Switch #1");
+    glossary.put('2', "Pressure / Quadrant Switch #2");
+    glossary.put('3', "MCC Quadrant Switch #3");
+    glossary.put('4', "MCC Quadrant Switch #4");
+
+    StringBuilder sb = new StringBuilder("--- VISIBLE MAP SYMBOL KEY ---\n");
+    for (var entry : glossary.entrySet()) {
+      if (renderedMap.indexOf(entry.getKey()) >= 0) {
+        sb.append("  '")
+          .append(entry.getKey())
+          .append("' = ")
+          .append(entry.getValue())
+          .append("\n");
+      }
+    }
     return sb.toString();
   }
 }
