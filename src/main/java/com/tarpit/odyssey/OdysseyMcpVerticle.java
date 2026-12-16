@@ -2,6 +2,7 @@ package com.tarpit.odyssey;
 
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpAsyncServer;
+import io.modelcontextprotocol.server.McpStatelessAsyncServer;
 import io.vertx.core.AbstractVerticle;
 import io.vertx.core.Promise;
 import io.vertx.core.http.HttpServerOptions;
@@ -16,7 +17,7 @@ public class OdysseyMcpVerticle extends AbstractVerticle {
     32,
     2
   );
-  private McpAsyncServer mcpServer;
+  private McpStatelessAsyncServer mcpServer;
 
   @Override
   public void start(Promise startPromise) {

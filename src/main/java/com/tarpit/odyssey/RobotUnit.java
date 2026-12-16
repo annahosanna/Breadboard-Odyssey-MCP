@@ -339,7 +339,7 @@ public class RobotUnit {
     return Collections.unmodifiableList(installedChipNames);
   }
 
-  public List getWires() {
+  public List<Wire> getWires() {
     return Collections.unmodifiableList(wires);
   }
 

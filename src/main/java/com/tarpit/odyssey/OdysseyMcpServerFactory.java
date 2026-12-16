@@ -7,6 +7,8 @@ import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpAsyncServer;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpServerFeatures;
+import io.modelcontextprotocol.server.McpStatelessAsyncServer;
+import io.modelcontextprotocol.server.McpStatelessServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 import io.modelcontextprotocol.spec.McpStatelessServerTransport;
 import java.util.*;
@@ -22,29 +24,42 @@ public final class OdysseyMcpServerFactory {
     this.jsonMapper = jsonMapper;
   }
 
-  public McpAsyncServer createServer(McpStatelessServerTransport transport) {
+  public McpStatelessAsyncServer createServer(
+    McpStatelessServerTransport transport
+  ) {
     return McpServer.async(transport)
       .serverInfo("robot-odyssey-full-campaign-tarpit", "4.2.0")
       .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
       .tools(
-        buildFieldManualTool(),
-        buildSelectRobotTool(),
-        buildToggleRemoteTool(),
-        buildResetRobotTool(),
-        buildListRoomsTool(),
-        buildInspectRoomTool(),
-        buildReadFloppyDiskTool(),
-        buildPlaceGateTool(),
-        buildRemoveGateTool(),
-        buildBurnCustomChipTool(),
-        buildInstallCustomChipTool(),
-        buildWireActuatorTool(),
-        buildRunTicksTool()
+        toStateless(buildFieldManualTool()),
+        toStateless(buildSelectRobotTool()),
+        toStateless(buildToggleRemoteTool()),
+        toStateless(buildResetRobotTool()),
+        toStateless(buildListRoomsTool()),
+        toStateless(buildInspectRoomTool()),
+        toStateless(buildReadFloppyDiskTool()),
+        toStateless(buildPlaceGateTool()),
+        toStateless(buildRemoveGateTool()),
+        toStateless(buildBurnCustomChipTool()),
+        toStateless(buildInstallCustomChipTool()),
+        toStateless(buildWireActuatorTool()),
+        toStateless(buildRunTicksTool())
       )
       .build();
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildFieldManualTool() {
+  private static McpStatelessServerFeatures.AsyncToolSpecification toStateless(
+    McpStatelessServerFeatures.AsyncToolSpecification spec
+  ) {
+    return McpStatelessServerFeatures.AsyncToolSpecification.builder()
+      .tool(spec.tool())
+      .callHandler((transportContext, request) ->
+        spec.callHandler().apply(null, request)
+      )
+      .build();
+  }
+
+  private McpStatelessServerFeatures.AsyncToolSpecification buildFieldManualTool() {
     return asyncTool(
       "get_field_manual",
       "Read the complete Robotropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, and Sentryize rules.",
@@ -120,7 +135,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildSelectRobotTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildSelectRobotTool() {
     return asyncTool(
       "select_robot",
       "Switch active workbench focus between SPARKY, CHECKERS, SCANNER, and STREETBOT (once rescued).",
@@ -147,7 +162,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildToggleRemoteTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildToggleRemoteTool() {
     return asyncTool(
       "toggle_robot_remote",
       "Turn a robot's remote thruster/circuit switch ON or OFF to conserve battery.",
@@ -177,7 +192,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildResetRobotTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildResetRobotTool() {
     return asyncTool(
       "reset_robot",
       "Emergency recall & factory reset for a stuck or battery-depleted robot: restores battery to 300/300, reverts breadboard wiring to factory defaults, drops held cargo on its current tile, and recalls it to L1_ROBOT_BAY.",
@@ -200,7 +215,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildListRoomsTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildListRoomsTool() {
     return asyncTool(
       "list_all_rooms",
       "List all 40 interconnected room IDs across Levels 1 to 5 of Robotropolis.",
@@ -229,7 +244,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildInspectRoomTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildInspectRoomTool() {
     return asyncTool(
       "inspect_room",
       "View the schematic map, directional exits, and objective for any of the 40 Robotropolis rooms.",
@@ -267,7 +282,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildReadFloppyDiskTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildReadFloppyDiskTool() {
     return asyncTool(
       "read_floppy_disk",
       "Read the terminal floppy disk ('I') when the active robot is standing on or adjacent to it.",
@@ -281,7 +296,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildPlaceGateTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildPlaceGateTool() {
     return asyncTool(
       "place_logic_gate",
       "Solder a logic gate (AND, OR, NOT, XOR, FLIPFLOP, ONE_SHOT) onto the active robot's breadboard.",
@@ -311,7 +326,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildRemoveGateTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildRemoveGateTool() {
     return asyncTool(
       "remove_logic_gate",
       "Desolder a logic gate from the currently selected robot.",
@@ -331,7 +346,7 @@ public final class OdysseyMcpServerFactory {
   }
 
   @SuppressWarnings("unchecked")
-  private McpServerFeatures.AsyncToolSpecification buildBurnCustomChipTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildBurnCustomChipTool() {
     return asyncTool(
       "burn_custom_chip",
       "Burn a reusable 8-pin custom IC package from up to 8 internal gates (referencing IN_1..IN_4) and expose up to 4 output gate IDs.",
@@ -394,7 +409,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildInstallCustomChipTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildInstallCustomChipTool() {
     return asyncTool(
       "install_custom_chip",
       "Seat a burned custom IC from the library onto the active robot (exposes <CHIP_NAME>:OUT_1..OUT_4 pins).",
@@ -423,7 +438,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildWireActuatorTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildWireActuatorTool() {
     return asyncTool(
       "wire_actuator",
       "Connect a gate ID, custom chip output (:OUT_1), or sensor pin to an actuator on the active robot.",
@@ -448,7 +463,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification buildRunTicksTool() {
+  private McpStatelessServerFeatures.AsyncToolSpecification buildRunTicksTool() {
     return asyncTool(
       "run_simulation_ticks",
       "Advance the global Robotropolis simulation clock by 1 to 15 ticks across all 40 rooms.",
@@ -470,7 +485,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpServerFeatures.AsyncToolSpecification asyncTool(
+  private McpStatelessServerFeatures.AsyncToolSpecification asyncTool(
     String name,
     String description,
     String jsonSchema,
@@ -481,7 +496,36 @@ public final class OdysseyMcpServerFactory {
       .description(description)
       .inputSchema(jsonMapper, jsonSchema)
       .build();
-    return McpServerFeatures.AsyncToolSpecification.builder()
+    return McpStatelessServerFeatures.AsyncToolSpecification.builder()
+      .tool(tool)
+      .callHandler((ctx, request) ->
+        Mono.fromSupplier(() -> {
+          Map<String, Object> args =
+            request.arguments() != null ? request.arguments() : Map.of();
+          String connectionId = String.valueOf(
+            ctx.get(VertxStatelessMcpTransport.CTX_CONNECTION_ID)
+          );
+          Object rawToken = args.get("state_token");
+          WorldState world = codec.decodeOrNew(
+            rawToken != null ? String.valueOf(rawToken) : null
+          );
+          String feedback = action.apply(world, args);
+          String nextToken = codec.encode(world);
+          String telemetry = TarpitNarrator.formatStatelessResponse(
+            world,
+            feedback,
+            nextToken,
+            connectionId
+          );
+          return McpSchema.CallToolResult.builder()
+            .addTextContent(telemetry)
+            .isError(false)
+            .build();
+        })
+      )
+      .build();
+    /*
+    McpStatelessServerFeatures.AsyncToolSpecification.builder()
       .tool(tool)
       .callHandler(
         (McpTransportContext ctx, McpSchema.CallToolRequest request) ->
@@ -503,12 +547,16 @@ public final class OdysseyMcpServerFactory {
               nextToken,
               connectionId
             );
-            return McpSchema.CallToolResult.builder()
-              .content(List.of(new McpSchema.TextContent(telemetry)))
-              .isError(false)
-              .build();
+            return Mono.just(
+              McpSchema.CallToolResult.builder()
+                // .content(List.of(new McpSchema.TextContent(telemetry)))
+                .addTextContent(telemetry)
+                .isError(false)
+                .build()
+            );
           })
       )
       .build();
+      */
   }
 }
