@@ -17,6 +17,7 @@ public class WorldState {
     private final Map<String, String> worldItems = new HashMap<>();
     private final Map<String, ChipPackage> chipLibrary = new LinkedHashMap<>();
     private final List<String> tickTraceLog = new ArrayList<>();
+    private final List<String> recentEvents = new ArrayList<>();
 
     private String activeRobotName = "SPARKY";
     private int globalTick = 0;
@@ -34,7 +35,6 @@ public class WorldState {
     private boolean pintoWeighed = false;
     private final boolean[] mccQuadrants = new boolean[4]; // Q1, Q2, Q3, Q4
     private boolean gameWon = false;
-    private String lastEvent = "Dropped into Robotropolis Sewers (L1_ROBOT_BAY). Fleet online: SPARKY, CHECKERS, SCANNER.";
 
     private WorldState(long seed, boolean initializeDefaults) {
         this.worldSeed = seed;
@@ -58,6 +58,7 @@ public class WorldState {
         worldItems.clear();
         chipLibrary.clear();
         tickTraceLog.clear();
+        recentEvents.clear();
 
         globalTick = 0;
         turnstileTimer = 0;
@@ -103,19 +104,42 @@ public class WorldState {
 
         sentries.addAll(DynamicRoomGenerator.generateSentries(rooms, worldSeed));
 
-        // Seed initial live sensor readings at spawn coordinates before Tick 1 executes
         refreshAllPostMoveSensors();
+        recordEvent("Dropped into Robotropolis Sewers (L1_ROBOT_BAY). Fleet online: SPARKY, CHECKERS, SCANNER.");
+    }
+
+    private void recordEvent(String event) {
+        if (event != null && !event.isBlank()) {
+            recentEvents.add(event);
+        }
+    }
+
+    public void setLastEvent(String event) {
+        recentEvents.clear();
+        recordEvent(event);
+    }
+
+    public String getLastEvent() {
+        return recentEvents.isEmpty() ? "Nominal." : String.join(" | ", recentEvents);
+    }
+
+    public List<String> getRecentEvents() {
+        return Collections.unmodifiableList(recentEvents);
     }
 
     public String emergencyResetRobot(String robotName) {
+        recentEvents.clear();
+        tickTraceLog.clear();
+
         RobotUnit target = robots.get(robotName);
         if (target == null) {
-            return "ERROR: Robot " + robotName + " is not online in your fleet.";
+            String err = "ERROR: Robot " + robotName + " is not online in your fleet.";
+            recordEvent(err);
+            return err;
         }
 
         String currentRoomId = target.getRoomId();
 
-        // Drop any held cargo onto current tile (or restore to pedestal if occupied) so quest items aren't soft-locked
         if (target.getHeldItem() != null) {
             String item = target.getHeldItem();
             target.setHeldItem(null);
@@ -128,23 +152,23 @@ public class WorldState {
         }
 
         int[] safeEntry = findRoomSafeEntry(currentRoomId);
-        target.loadFactoryWiring(); // Restores battery to 300/300 and reverts breadboard to factory defaults
+        target.loadFactoryWiring();
         target.setRemoteEnabled(true);
         target.setPos(safeEntry[0], safeEntry[1]);
         refreshAllPostMoveSensors();
 
-        this.lastEvent = String.format(
+        String msg = String.format(
             "ROOM RESET: %s restored to 300/300 battery, breadboard reset to factory defaults, and repositioned to %s entry (%d,%d).",
             robotName, currentRoomId, safeEntry[0], safeEntry[1]
         );
-        return this.lastEvent;
+        recordEvent(msg);
+        return msg;
     }
 
     private int[] findRoomSafeEntry(String roomId) {
         RoomDefinition room = rooms.get(roomId);
         if (room == null) return new int[]{2, 3};
 
-        // Prefer standard entry vestibules (South, West, East, North) that are walkable and free of Sentries
         int[][] vestibules = {{5, 6}, {1, 3}, {10, 3}, {5, 1}, {2, 3}};
         for (int[] v : vestibules) {
             int vx = v[0], vy = v[1];
@@ -229,7 +253,7 @@ public class WorldState {
                 - LOST WOODS SEQUENCE: From L3_TOWN_SQUARE go NORTH to Intersection I, then WEST to Intersection II, then NORTH to the Gatekeeper Elevator. Any other turn loops back!
                 - PERMIT PROTOCOL: Recover F12_BASE_FORM from Laundrobot and TRASH_KEYCARD from Magnetic Storm Maze before visiting Bureau-bo-crat Desk ('D').
                 """;
-            case "L4_DISK_ARCHIVE" -> """
+                case "L4_DISK_ARCHIVE" -> """
                 [FLOPPY DISK #2 - MCC SURVEILLANCE LOGS]
                 - QUADRANT LOCKOUT: All 4 MCC quadrant buttons (Q1 High-Voltage, Q2 Force-Field, Q3 Ventilation, Q4 Minefield) must be depressed to unlock L4_MCC_REACTOR_BRIDGE.
                 - STREETBOT DETENTION: 4th unit STREETBOT is locked in L4_STREETBOT_JAIL east of the Force Field Tunnel. Bring MCC_KEY to pad 'U' to bring STREETBOT online.
@@ -245,11 +269,13 @@ public class WorldState {
                 }
                 public void executeTicks(int steps) {
                 tickTraceLog.clear();
+                recentEvents.clear();
                 int clamped = Math.max(1, Math.min(steps, 15));
                 for (int i = 0; i < clamped; i++) {
                 if (gameWon) break;
                 globalTick++;
                 if (turnstileTimer > 0) turnstileTimer--;
+                int eventStartIdx = recentEvents.size();
                 for (SentryEntity s : sentries) {
                 s.patrolStep();
                 }
@@ -265,7 +291,7 @@ public class WorldState {
                 robot.rechargeBattery(-14);
                 }
                 if (robot.getBattery() <= 0) {
-                lastEvent = "[" + robot.getName() + "] BATTERY DEPLETED in " + robot.getRoomId() + "!";
+                recordEvent("[" + robot.getName() + "] BATTERY DEPLETED in " + robot.getRoomId() + "!");
                 stepSummaries.add(robot.getName() + "@STALLED(0batt)");
                 continue;
                 }
@@ -281,7 +307,6 @@ public class WorldState {
                 highActuators.isEmpty() ? "NONE" : String.join("+", highActuators)));
                 }
                 }
-                // Level 3 Gatekeeper dual switch check
                 boolean anyInGateRoom = robots.values().stream()
                 .anyMatch(r -> "L3_GATEKEEPER_ELEVATOR".equals(r.getRoomId()));
                 if (anyInGateRoom) {
@@ -292,19 +317,23 @@ public class WorldState {
                 "L3_GATEKEEPER_ELEVATOR".equals(r.getRoomId()) && gateRoom.tileAt(r.getX(), r.getY()) == '2');
                 if (sw1 && sw2 && !dualSwitchLatched) {
                 dualSwitchLatched = true;
-                lastEvent = "GATEKEEPER DUAL SWITCHES LATCHED! Present F12_STAMPED to ascend to Level 4 MCC.";
+                recordEvent("GATEKEEPER DUAL SWITCHES LATCHED! Present F12_STAMPED to ascend to Level 4 MCC.");
                 }
                 }
-                // Sentry capture ("SENTRYIZE") check
                 for (SentryEntity sentry : sentries) {
                 for (RobotUnit robot : robots.values()) {
                 if (sentry.catches(robot)) {
                 sentryizeRobot(sentry, robot);
-                stepSummaries.add("SENTRYIZED(" + robot.getName() + "->L1_HOLDING_CELL)");
                 }
                 }
                 }
-                tickTraceLog.add("Tick " + globalTick + " | " + String.join(" ; ", stepSummaries));
+                StringBuilder traceEntry = new StringBuilder();
+                traceEntry.append("Tick ").append(globalTick).append(" | ").append(String.join(" ; ", stepSummaries));
+                if (recentEvents.size() > eventStartIdx) {
+                List tickEvents = recentEvents.subList(eventStartIdx, recentEvents.size());
+                traceEntry.append(" || Events: ").append(String.join(" ; ", tickEvents));
+                }
+                tickTraceLog.add(traceEntry.toString());
                 }
                 refreshAllPostMoveSensors();
                 }
@@ -317,7 +346,7 @@ public class WorldState {
                 }
                 if ("L2_SUBWAY_TRAIN_CAR".equals(room.getId()) && robot.isHigh("ANTENNA_TX") && !trainDispatched) {
                 trainDispatched = true;
-                lastEvent = "[" + robot.getName() + "] broadcasted ANTENNA_TX! BART Express Train arrived at L2_NORTH_TERMINAL!";
+                recordEvent("[" + robot.getName() + "] broadcasted ANTENNA_TX! BART Express Train arrived at L2_NORTH_TERMINAL!");
                 }
                 int nextX = robot.getX() + dx;
                 int nextY = robot.getY() + dy;
@@ -331,10 +360,10 @@ public class WorldState {
                 if (canPassRequirement(robot, link.requiredFlagOrItem())) {
                 robot.setRoomId(link.targetRoom());
                 robot.setPos(link.targetX(), link.targetY());
-                lastEvent = "[" + robot.getName() + "] crossed " + exitDir + " into " + link.targetRoom();
+                recordEvent("[" + robot.getName() + "] crossed " + exitDir + " into " + link.targetRoom());
                 return;
                 } else {
-                lastEvent = "[" + robot.getName() + "] blocked at " + exitDir + " exit! Requires: " + link.requiredFlagOrItem();
+                recordEvent("[" + robot.getName() + "] blocked at " + exitDir + " exit! Requires: " + link.requiredFlagOrItem());
                 return;
                 }
                 }
@@ -348,19 +377,19 @@ public class WorldState {
                 robot.setPos(nextX, nextY);
                 if (room.tileAt(pintoX, pintoY) == 'W' && !pintoWeighed) {
                 pintoWeighed = true;
-                lastEvent = "FORD PINTO TOWED ONTO COUNTERWEIGHT SCALE ('W')! Skyway Apex elevator unlocked!";
+                recordEvent("FORD PINTO TOWED ONTO COUNTERWEIGHT SCALE ('W')! Skyway Apex elevator unlocked!");
                 } else {
-                lastEvent = "[" + robot.getName() + "] towed stalled Ford Pinto to (" + pintoX + "," + pintoY + ").";
+                recordEvent("[" + robot.getName() + "] towed stalled Ford Pinto to (" + pintoX + "," + pintoY + ").");
                 }
                 }
                 } else {
-                lastEvent = "[" + robot.getName() + "] bumped stalled Ford Pinto! Engage GRABBER while thrusting to tow it.";
+                recordEvent("[" + robot.getName() + "] bumped stalled Ford Pinto! Engage GRABBER while thrusting to tow it.");
                 }
                 return;
                 }
                 char targetTile = room.tileAt(nextX, nextY);
                 if (targetTile == 'F' && ("SPARKY".equals(robot.getName()) || robot.getHeldItem() != null)) {
-                lastEvent = "[" + robot.getName() + "] repelled by MCC Force Field ('F')!";
+                recordEvent("[" + robot.getName() + "] repelled by MCC Force Field ('F')!");
                 return;
                 }
                 if (targetTile != '#') {
@@ -370,7 +399,7 @@ public class WorldState {
                 if ((landed == 'L' && globalTick % 2 == 0) || landed == 'V' || landed == 'M') {
                 robot.rechargeBattery(-300);
                 robot.loadFactoryWiring();
-                lastEvent = "[" + robot.getName() + "] FRIED BY HAZARD ('" + landed + "') in " + room.getId() + "! Wiring reset to factory defaults.";
+                recordEvent("[" + robot.getName() + "] FRIED BY HAZARD ('" + landed + "') in " + room.getId() + "! Wiring reset to factory defaults.");
                 return;
                 }
                 String posKey = robot.getRoomId() + ":" + robot.getX() + "," + robot.getY();
@@ -378,48 +407,60 @@ public class WorldState {
                 if (robot.getHeldItem() == null && worldItems.containsKey(posKey)) {
                 String picked = worldItems.remove(posKey);
                 robot.setHeldItem(picked);
-                lastEvent = "[" + robot.getName() + "] picked up " + picked + "!";
+                recordEvent("[" + robot.getName() + "] picked up " + picked + "!");
                 }
                 } else if (robot.getHeldItem() != null && !worldItems.containsKey(posKey)) {
                 String dropped = robot.getHeldItem();
                 robot.setHeldItem(null);
                 worldItems.put(posKey, dropped);
-                lastEvent = "[" + robot.getName() + "] dropped " + dropped + " at (" + robot.getX() + "," + robot.getY() + ")";
+                recordEvent("[" + robot.getName() + "] dropped " + dropped + " at (" + robot.getX() + "," + robot.getY() + ")");
                 if (landed == 'A' && "BLACK_CRYSTAL".equals(dropped) && !ampireNeutralized) {
                 ampireNeutralized = true;
                 sentries.stream().filter(s -> "SENTRY_AMPIRE".equals(s.getId())).forEach(s -> s.setActive(false));
-                lastEvent = "BLACK_CRYSTAL neutralized SENTRY_AMPIRE!";
+                recordEvent("BLACK_CRYSTAL neutralized SENTRY_AMPIRE!");
                 } else if (landed == 'O' && "SUBWAY_TOKEN".equals(dropped)) {
                 worldItems.remove(posKey);
                 turnstileTimer = 8;
-                lastEvent = "SUBWAY_TOKEN accepted! Turnstile open for 8 ticks!";
+                recordEvent("SUBWAY_TOKEN accepted! Turnstile open for 8 ticks!");
                 }
                 }
                 if (landed == 'R') {
                 robot.rechargeBattery(300);
-                lastEvent = "[" + robot.getName() + "] recharged to 300/300 at Crystal Recharging Station!";
+                recordEvent("[" + robot.getName() + "] recharged to 300/300 at Crystal Recharging Station!");
                 } else if (landed == 'D' && "F12_BASE_FORM".equals(robot.getHeldItem())) {
                 robot.setHeldItem("F12_STAMPED");
-                lastEvent = "Bureau-bo-crat stamped F12_BASE_FORM -> F12_STAMPED!";
+                recordEvent("[" + robot.getName() + "] Bureau-bo-crat stamped F12_BASE_FORM -> F12_STAMPED!");
                 } else if (landed == 'U' && "MCC_KEY".equals(robot.getHeldItem()) && !streetbotRescued) {
                 streetbotRescued = true;
                 robots.put("STREETBOT", new RobotUnit("STREETBOT", "L4_STREETBOT_JAIL", robot.getX(), robot.getY()));
-                lastEvent = "STREETBOT RESCUED! 4th autonomous robot STREETBOT is now online in your fleet!";
+                recordEvent("STREETBOT RESCUED! 4th autonomous robot STREETBOT is now online in your fleet!");
                 } else if (landed == 'G' && robot.isHigh("ANTENNA_TX") && !skybridgeActive) {
                 skybridgeActive = true;
-                lastEvent = "SKYWAY SIGNAL GRID ENERGIZED! North skybridge to Pinto Garage & Transporter is active!";
+                recordEvent("SKYWAY SIGNAL GRID ENERGIZED! North skybridge to Pinto Garage & Transporter is active!");
                 } else if (landed == 'K' && !allSentriesDisabled) {
                 allSentriesDisabled = true;
                 sentries.forEach(s -> s.setActive(false));
-                lastEvent = "MCC SENTRY KILL-SWITCH ACTIVATED! All Sentries across Robotropolis permanently offline!";
+                recordEvent("MCC SENTRY KILL-SWITCH ACTIVATED! All Sentries across Robotropolis permanently offline!");
                 } else if (landed == 'T' && "CRYSTAL".equals(robot.getHeldItem())) {
                 gameWon = true;
-                lastEvent = "VICTORY! Escaped Robotropolis via the Skyway Surface Transporter with the Resonance Crystal!";
+                recordEvent("VICTORY! Escaped Robotropolis via the Skyway Surface Transporter with the Resonance Crystal!");
                 }
-                if ("L4_HIGH_VOLTAGE_ROOM".equals(room.getId()) && landed == '1') mccQuadrants[0] = true;
-                if ("L4_FORCE_FIELD_TUNNEL".equals(room.getId()) && landed == '2') mccQuadrants[1] = true;
-                if ("L4_VENTILATION_SHAFT".equals(room.getId()) && landed == '3') mccQuadrants[2] = true;
-                if ("L4_MINEFIELD".equals(room.getId()) && landed == '4') mccQuadrants[3] = true;
+                if ("L4_HIGH_VOLTAGE_ROOM".equals(room.getId()) && landed == '1' && !mccQuadrants[0]) {
+                mccQuadrants[0] = true;
+                recordEvent("[" + robot.getName() + "] activated MCC Quadrant Switch Q1!");
+                }
+                if ("L4_FORCE_FIELD_TUNNEL".equals(room.getId()) && landed == '2' && !mccQuadrants[1]) {
+                mccQuadrants[1] = true;
+                recordEvent("[" + robot.getName() + "] activated MCC Quadrant Switch Q2!");
+                }
+                if ("L4_VENTILATION_SHAFT".equals(room.getId()) && landed == '3' && !mccQuadrants[2]) {
+                mccQuadrants[2] = true;
+                recordEvent("[" + robot.getName() + "] activated MCC Quadrant Switch Q3!");
+                }
+                if ("L4_MINEFIELD".equals(room.getId()) && landed == '4' && !mccQuadrants[3]) {
+                mccQuadrants[3] = true;
+                recordEvent("[" + robot.getName() + "] activated MCC Quadrant Switch Q4!");
+                }
                 }
                 private void sentryizeRobot(SentryEntity sentry, RobotUnit robot) {
                 sentryizeCount++;
@@ -430,8 +471,8 @@ public class WorldState {
                 }
                 robot.setRoomId("L1_HOLDING_CELL");
                 robot.setPos(2, 3);
-                lastEvent = "ALERT: " + sentry.getId() + " SENTRYIZED " + robot.getName()
-                + "! Confiscated cargo and deported to L1_HOLDING_CELL (Total Sentryizations: " + sentryizeCount + ").";
+                recordEvent("ALERT: " + sentry.getId() + " SENTRYIZED " + robot.getName()
+                + "! Confiscated cargo and deported to L1_HOLDING_CELL (Total Sentryizations: " + sentryizeCount + ").");
                 }
                 private void restoreItemToPedestal(String item) {
                 switch (item) {
@@ -538,7 +579,7 @@ public class WorldState {
                 .put("pintoWeighed", pintoWeighed)
                 .put("mccQuadrants", quadArr)
                 .put("gameWon", gameWon)
-                .put("lastEvent", lastEvent)
+                .put("recentEvents", new JsonArray(recentEvents))
                 .put("robots", robotArr)
                 .put("sentries", sentryArr)
                 .put("worldItems", itemsObj)
@@ -567,7 +608,8 @@ public class WorldState {
                 ws.skybridgeActive = j.getBoolean("skybridgeActive", false);
                 ws.pintoWeighed = j.getBoolean("pintoWeighed", false);
                 ws.gameWon = j.getBoolean("gameWon", false);
-                ws.lastEvent = j.getString("lastEvent", "");
+                ws.recentEvents.clear();
+                j.getJsonArray("recentEvents", new JsonArray()).forEach(o -> ws.recentEvents.add(String.valueOf(o)));
                 JsonArray quadArr = j.getJsonArray("mccQuadrants", new JsonArray());
                 for (int i = 0; i < Math.min(4, quadArr.size()); i++) {
                 ws.mccQuadrants[i] = quadArr.getBoolean(i, false);
@@ -600,7 +642,6 @@ public class WorldState {
                 public void setActiveRobotName(String name) {
                 if (robots.containsKey(name.toUpperCase())) this.activeRobotName = name.toUpperCase();
                 }
-                public void setLastEvent(String event) { this.lastEvent = event; }
                 public Map<String, RobotUnit> getRobots() { return robots; }
                 public Map<String, RoomDefinition> getRooms() { return rooms; }
                 public List getSentries() { return sentries; }
@@ -611,5 +652,4 @@ public class WorldState {
                 public int getTurnstileTimer() { return turnstileTimer; }
                 public boolean[] getMccQuadrants() { return mccQuadrants; }
                 public boolean isGameWon() { return gameWon; }
-                public String getLastEvent() { return lastEvent; }
                 }

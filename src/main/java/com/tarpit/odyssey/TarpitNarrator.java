@@ -49,7 +49,17 @@ public final class TarpitNarrator {
         world.isGameWon()
       )
     );
-    sb.append("EVENT: ").append(world.getLastEvent()).append("\n");
+
+    List<String> events = world.getRecentEvents();
+    sb.append("EVENTS (").append(events.size()).append("):\n");
+    if (events.isEmpty()) {
+      sb.append("  - Nominal.\n");
+    } else {
+      for (String ev : events) {
+        sb.append("  - ").append(ev).append("\n");
+      }
+    }
+
     if (benchFeedback != null) {
       sb.append("BENCH_LOG: ").append(benchFeedback).append("\n");
     }
