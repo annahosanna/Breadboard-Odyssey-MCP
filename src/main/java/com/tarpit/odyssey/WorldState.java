@@ -857,6 +857,7 @@ public class WorldState {
               se.getY() == fy
           )
           .findFirst();
+
         if (botHere.isPresent()) {
           String bName = botHere.get().getName();
           sb.append("STREETBOT".equals(bName) ? 'B' : bName.charAt(0));
@@ -867,10 +868,10 @@ public class WorldState {
         } else if (sentryHere.isPresent()) {
           sb.append('!');
         } else if (worldItems.containsKey(roomId + ":" + x + "," + y)) {
-          sb.append("");
+          sb.append('*');
         } else {
           char tile = room.tileAt(x, y);
-          sb.append(String.valueOf(tile).equals("") ? '.' : tile);
+          sb.append(tile == '*' ? '.' : tile);
         }
       }
       sb.append('\n');
