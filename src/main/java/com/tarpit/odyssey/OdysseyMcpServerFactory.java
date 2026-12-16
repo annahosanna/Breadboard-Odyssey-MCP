@@ -7,8 +7,6 @@ import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpAsyncServer;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpServerFeatures;
-import io.modelcontextprotocol.server.McpStatelessAsyncServer;
-import io.modelcontextprotocol.server.McpStatelessServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
 import io.modelcontextprotocol.spec.McpStatelessServerTransport;
 import java.util.*;
@@ -17,6 +15,78 @@ import reactor.core.publisher.Mono;
 
 public final class OdysseyMcpServerFactory {
 
+  private static final String SHARED_OUTPUT_SCHEMA = """
+  {
+    "type": "object",
+    "required": [
+      "connection_id",
+      "state_token",
+      "tick",
+      "active_robot",
+      "active_room",
+      "game_won",
+      "sentryize_count",
+      "mcc_quadrants",
+      "bench_log",
+      "recent_events",
+      "telemetry"
+    ],
+    "properties": {
+      "connection_id": {
+        "type": "string",
+        "description": "Active IP:nonce session identifier for this connection."
+      },
+      "state_token": {
+        "type": "string",
+        "description": "Signed HMAC-SHA256 state_token that MUST be passed back in arguments.state_token on the next tool call."
+      },
+      "tick": {
+        "type": "integer",
+        "description": "Current global Robotropolis simulation tick."
+      },
+      "active_robot": {
+        "type": "string",
+        "description": "Currently selected robot unit (SPARKY, CHECKERS, SCANNER, or STREETBOT)."
+      },
+      "active_room": {
+        "type": "string",
+        "description": "Room ID currently occupied by the active robot."
+      },
+      "game_won": {
+        "type": "boolean",
+        "description": "True once a robot steps onto the Skyway Surface Transporter ('T') holding the Resonance Crystal."
+      },
+      "sentryize_count": {
+        "type": "integer",
+        "description": "Total number of times Sentries have captured and deported a robot to L1_HOLDING_CELL."
+      },
+      "mcc_quadrants": {
+        "type": "object",
+        "description": "Activation status of the 4 Level 4 Master Control Center quadrant switches.",
+        "properties": {
+          "Q1": { "type": "boolean" },
+          "Q2": { "type": "boolean" },
+          "Q3": { "type": "boolean" },
+          "Q4": { "type": "boolean" }
+        }
+      },
+      "bench_log": {
+        "type": "string",
+        "description": "Direct status or result message from the executed tool."
+      },
+      "recent_events": {
+        "type": "array",
+        "items": { "type": "string" },
+        "description": "Chronological list of all world events triggered during the most recent execution."
+      },
+      "telemetry": {
+        "type": "string",
+        "description": "Complete ASCII room schematic, dynamic symbol legend, fleet roster, custom IC library, active robot wiring diagram, and post-step sensor/actuator bus."
+      }
+    }
+  }
+  """;
+
   private final StateCodec codec = new StateCodec();
   private final McpJsonMapper jsonMapper;
 
@@ -24,45 +94,32 @@ public final class OdysseyMcpServerFactory {
     this.jsonMapper = jsonMapper;
   }
 
-  public McpStatelessAsyncServer createServer(
-    McpStatelessServerTransport transport
-  ) {
+  public McpAsyncServer createServer(McpStatelessServerTransport transport) {
     return McpServer.async(transport)
-      .serverInfo("robot-odyssey-full-campaign-tarpit", "4.2.0")
+      .serverInfo("robot-odyssey-full-campaign-tarpit", "4.3.0")
       .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
       .tools(
-        toStateless(buildFieldManualTool()),
-        toStateless(buildSelectRobotTool()),
-        toStateless(buildToggleRemoteTool()),
-        toStateless(buildResetRobotTool()),
-        toStateless(buildListRoomsTool()),
-        toStateless(buildInspectRoomTool()),
-        toStateless(buildReadFloppyDiskTool()),
-        toStateless(buildPlaceGateTool()),
-        toStateless(buildRemoveGateTool()),
-        toStateless(buildBurnCustomChipTool()),
-        toStateless(buildInstallCustomChipTool()),
-        toStateless(buildWireActuatorTool()),
-        toStateless(buildRunTicksTool())
+        buildFieldManualTool(),
+        buildSelectRobotTool(),
+        buildToggleRemoteTool(),
+        buildResetRobotTool(),
+        buildListRoomsTool(),
+        buildInspectRoomTool(),
+        buildReadFloppyDiskTool(),
+        buildPlaceGateTool(),
+        buildRemoveGateTool(),
+        buildBurnCustomChipTool(),
+        buildInstallCustomChipTool(),
+        buildWireActuatorTool(),
+        buildRunTicksTool()
       )
       .build();
   }
 
-  private static McpStatelessServerFeatures.AsyncToolSpecification toStateless(
-    McpStatelessServerFeatures.AsyncToolSpecification spec
-  ) {
-    return McpStatelessServerFeatures.AsyncToolSpecification.builder()
-      .tool(spec.tool())
-      .callHandler((transportContext, request) ->
-        spec.callHandler().apply(null, request)
-      )
-      .build();
-  }
-
-  private McpStatelessServerFeatures.AsyncToolSpecification buildFieldManualTool() {
+  private McpServerFeatures.AsyncToolSpecification buildFieldManualTool() {
     return asyncTool(
       "get_field_manual",
-      "Read the complete Circuitropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, and Sentryize rules.",
+      "Read the complete Robotropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, and Sentryize rules.",
       """
       {
         "type": "object",
@@ -71,7 +128,7 @@ public final class OdysseyMcpServerFactory {
       """,
       (world, args) ->
         """
-        === BREADBOARD ODYSSEY: OFFICIAL CIRUITROPOLIS FIELD MANUAL ===
+        === ROBOT ODYSSEY: OFFICIAL ROBOTROPOLIS FIELD MANUAL ===
 
         1. MAP SYMBOLS & TILES:
            # = Solid Wall (triggers BUMP_N/S/E/W)
@@ -130,23 +187,23 @@ public final class OdysseyMcpServerFactory {
         5. SENTRYIZE & HAZARD RULES:
            - Entering within 1 tile (Chebyshev distance <= 1) of an active Sentry ('!') triggers SENTRYIZE: held cargo is confiscated back to its pedestal and the robot is deported to L1_HOLDING_CELL.
            - Stepping on an active Laser ('L' on even ticks), High-Voltage ('V'), or Mine ('M') drains battery to 0 and resets the robot's breadboard to factory defaults.
-           - Use reset_robot to perform an emergency factory recall to L1_ROBOT_BAY (300/300 battery) if a unit stalls or gets wedged.
-        """
+           - Use reset_robot to perform an emergency factory reset (300/300 battery, default wiring) and return the robot to its current room's entry vestibule if it stalls or gets wedged.
+           """
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildSelectRobotTool() {
+  private McpServerFeatures.AsyncToolSpecification buildSelectRobotTool() {
     return asyncTool(
       "select_robot",
       "Switch active workbench focus between SPARKY, CHECKERS, SCANNER, and STREETBOT (once rescued).",
       """
       {
-        "type": "object",
-        "required": ["robot_name"],
-        "properties": {
-          "state_token": { "type": "string" },
-          "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] }
-        }
+      "type": "object",
+      "required": ["robot_name"],
+      "properties": {
+      "state_token": { "type": "string" },
+      "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] }
+      }
       }
       """,
       (world, args) -> {
@@ -162,19 +219,19 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildToggleRemoteTool() {
+  private McpServerFeatures.AsyncToolSpecification buildToggleRemoteTool() {
     return asyncTool(
       "toggle_robot_remote",
       "Turn a robot's remote thruster/circuit switch ON or OFF to conserve battery.",
       """
       {
-        "type": "object",
-        "required": ["robot_name", "enabled"],
-        "properties": {
-          "state_token": { "type": "string" },
-          "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] },
-          "enabled": { "type": "boolean" }
-        }
+      "type": "object",
+      "required": ["robot_name", "enabled"],
+      "properties": {
+      "state_token": { "type": "string" },
+      "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] },
+      "enabled": { "type": "boolean" }
+      }
       }
       """,
       (world, args) -> {
@@ -192,20 +249,20 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildResetRobotTool() {
+  private McpServerFeatures.AsyncToolSpecification buildResetRobotTool() {
     return asyncTool(
       "reset_robot",
-      "Emergency recall & factory reset for a stuck or battery-depleted robot: restores battery to 300/300, reverts breadboard wiring to factory defaults, drops held cargo on its current tile, and recalls it to L1_ROBOT_BAY.",
+      "Emergency factory reset for a stuck or battery-depleted robot: restores battery to 300/300, reverts breadboard wiring to factory defaults, drops held cargo on its current tile, and repositions it at the current room's entry.",
       """
       {
-        "type": "object",
-        "required": ["robot_name"],
-        "properties": {
-          "state_token": { "type": "string" },
-          "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] }
-          }
-          }
-          """,
+      "type": "object",
+      "required": ["robot_name"],
+      "properties": {
+      "state_token": { "type": "string" },
+      "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] }
+      }
+      }
+      """,
       (world, args) -> {
         String rName = String.valueOf(
           args.getOrDefault("robot_name", "SPARKY")
@@ -215,10 +272,10 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildListRoomsTool() {
+  private McpServerFeatures.AsyncToolSpecification buildListRoomsTool() {
     return asyncTool(
       "list_all_rooms",
-      "List all 40 interconnected room IDs across Levels 1 to 5 of Circuitropolis.",
+      "List all 40 interconnected room IDs across Levels 1 to 5 of Robotropolis.",
       """
       {
       "type": "object",
@@ -227,7 +284,7 @@ public final class OdysseyMcpServerFactory {
       """,
       (world, args) -> {
         StringBuilder sb = new StringBuilder(
-          "CIRUITROPOLIS 40-ROOM DIRECTORY:\n"
+          "ROBOTROPOLIS 40-ROOM DIRECTORY:\n"
         );
         world
           .getRooms()
@@ -244,10 +301,10 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildInspectRoomTool() {
+  private McpServerFeatures.AsyncToolSpecification buildInspectRoomTool() {
     return asyncTool(
       "inspect_room",
-      "View the schematic map, directional exits, and objective for any of the 40 Circuitropolis rooms.",
+      "View the schematic map, directional exits, and objective for any of the 40 Robotropolis rooms.",
       """
       {
       "type": "object",
@@ -282,7 +339,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildReadFloppyDiskTool() {
+  private McpServerFeatures.AsyncToolSpecification buildReadFloppyDiskTool() {
     return asyncTool(
       "read_floppy_disk",
       "Read the terminal floppy disk ('I') when the active robot is standing on or adjacent to it.",
@@ -296,7 +353,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildPlaceGateTool() {
+  private McpServerFeatures.AsyncToolSpecification buildPlaceGateTool() {
     return asyncTool(
       "place_logic_gate",
       "Solder a logic gate (AND, OR, NOT, XOR, FLIPFLOP, ONE_SHOT) onto the active robot's breadboard.",
@@ -326,7 +383,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildRemoveGateTool() {
+  private McpServerFeatures.AsyncToolSpecification buildRemoveGateTool() {
     return asyncTool(
       "remove_logic_gate",
       "Desolder a logic gate from the currently selected robot.",
@@ -346,7 +403,7 @@ public final class OdysseyMcpServerFactory {
   }
 
   @SuppressWarnings("unchecked")
-  private McpStatelessServerFeatures.AsyncToolSpecification buildBurnCustomChipTool() {
+  private McpServerFeatures.AsyncToolSpecification buildBurnCustomChipTool() {
     return asyncTool(
       "burn_custom_chip",
       "Burn a reusable 8-pin custom IC package from up to 8 internal gates (referencing IN_1..IN_4) and expose up to 4 output gate IDs.",
@@ -378,22 +435,18 @@ public final class OdysseyMcpServerFactory {
       """,
       (world, args) -> {
         String chipName = String.valueOf(args.get("chip_name")).toUpperCase();
-        List<String> inputs = (
-          (List) args.getOrDefault("input_aliases", List.of())
-        )
+        List inputs = ((List) args.getOrDefault("input_aliases", List.of()))
           .stream()
           .map(String::valueOf)
           .toList();
-        List<String> outputs = (
-          (List) args.getOrDefault("output_gate_ids", List.of())
-        )
+        List outputs = ((List) args.getOrDefault("output_gate_ids", List.of()))
           .stream()
           .map(String::valueOf)
           .toList();
         List<Map<String, Object>> rawGates = (List<
           Map<String, Object>
         >) args.getOrDefault("gates", List.of());
-        List<Gate> parsedGates = new ArrayList<>();
+        List parsedGates = new ArrayList<>();
         for (Map<String, Object> g : rawGates) {
           parsedGates.add(
             new Gate(
@@ -413,7 +466,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildInstallCustomChipTool() {
+  private McpServerFeatures.AsyncToolSpecification buildInstallCustomChipTool() {
     return asyncTool(
       "install_custom_chip",
       "Seat a burned custom IC from the library onto the active robot (exposes <CHIP_NAME>:OUT_1..OUT_4 pins).",
@@ -442,7 +495,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildWireActuatorTool() {
+  private McpServerFeatures.AsyncToolSpecification buildWireActuatorTool() {
     return asyncTool(
       "wire_actuator",
       "Connect a gate ID, custom chip output (:OUT_1), or sensor pin to an actuator on the active robot.",
@@ -467,10 +520,10 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildRunTicksTool() {
+  private McpServerFeatures.AsyncToolSpecification buildRunTicksTool() {
     return asyncTool(
       "run_simulation_ticks",
-      "Advance the global Circuitropolis simulation clock by 1 to 15 ticks across all 40 rooms.",
+      "Advance the global Robotropolis simulation clock by 1 to 15 ticks across all 40 rooms.",
       """
       {
       "type": "object",
@@ -489,7 +542,7 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification asyncTool(
+  private McpServerFeatures.AsyncToolSpecification asyncTool(
     String name,
     String description,
     String jsonSchema,
@@ -499,37 +552,9 @@ public final class OdysseyMcpServerFactory {
       .name(name)
       .description(description)
       .inputSchema(jsonMapper, jsonSchema)
+      .outputSchema(jsonMapper, SHARED_OUTPUT_SCHEMA)
       .build();
-    return McpStatelessServerFeatures.AsyncToolSpecification.builder()
-      .tool(tool)
-      .callHandler((ctx, request) ->
-        Mono.fromSupplier(() -> {
-          Map<String, Object> args =
-            request.arguments() != null ? request.arguments() : Map.of();
-          String connectionId = String.valueOf(
-            ctx.get(VertxStatelessMcpTransport.CTX_CONNECTION_ID)
-          );
-          Object rawToken = args.get("state_token");
-          WorldState world = codec.decodeOrNew(
-            rawToken != null ? String.valueOf(rawToken) : null
-          );
-          String feedback = action.apply(world, args);
-          String nextToken = codec.encode(world);
-          String telemetry = TarpitNarrator.formatStatelessResponse(
-            world,
-            feedback,
-            nextToken,
-            connectionId
-          );
-          return McpSchema.CallToolResult.builder()
-            .addTextContent(telemetry)
-            .isError(false)
-            .build();
-        })
-      )
-      .build();
-    /*
-    McpStatelessServerFeatures.AsyncToolSpecification.builder()
+    return McpServerFeatures.AsyncToolSpecification.builder()
       .tool(tool)
       .callHandler(
         (McpTransportContext ctx, McpSchema.CallToolRequest request) ->
@@ -551,16 +576,30 @@ public final class OdysseyMcpServerFactory {
               nextToken,
               connectionId
             );
-            return Mono.just(
-              McpSchema.CallToolResult.builder()
-                // .content(List.of(new McpSchema.TextContent(telemetry)))
-                .addTextContent(telemetry)
-                .isError(false)
-                .build()
+            RobotUnit active = world.getActiveRobot();
+            boolean[] q = world.getMccQuadrants();
+            Map<String, Object> structured = new LinkedHashMap<>();
+            structured.put("connection_id", connectionId);
+            structured.put("state_token", nextToken);
+            structured.put("tick", world.getGlobalTick());
+            structured.put("active_robot", active.getName());
+            structured.put("active_room", active.getRoomId());
+            structured.put("game_won", world.isGameWon());
+            structured.put("sentryize_count", world.getSentryizeCount());
+            structured.put(
+              "mcc_quadrants",
+              Map.of("Q1", q[0], "Q2", q[1], "Q3", q[2], "Q4", q[3])
             );
+            structured.put("bench_log", feedback);
+            structured.put("recent_events", world.getRecentEvents());
+            structured.put("telemetry", telemetry);
+            return McpSchema.CallToolResult.builder()
+              .content(List.of(new McpSchema.TextContent(telemetry)))
+              .structuredContent(structured)
+              .isError(false)
+              .build();
           })
       )
       .build();
-      */
   }
 }
