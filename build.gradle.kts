@@ -17,9 +17,9 @@ repositories {
     mavenCentral()
 }
 
-val mcpSdkVersion = "0.17.2"
-val vertxVersion = "4.5.11"
-val slf4jVersion = "2.0.16"
+val mcpSdkVersion = "2.2.1"
+val vertxVersion = "5.2.4"
+val slf4jVersion = "2.0.20"
 
 dependencies {
     implementation(platform("io.modelcontextprotocol.sdk:mcp-bom:$mcpSdkVersion"))
