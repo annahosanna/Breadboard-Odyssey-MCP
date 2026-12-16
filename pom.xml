@@ -7,7 +7,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.tarpit</groupId>
-    <artifactId>robot-odyssey-mcp</artifactId>
+    <artifactId>breadboard-odyssey-mcp</artifactId>
     <version>3.0.0</version>
 
     <properties>

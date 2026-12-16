@@ -33,7 +33,7 @@ application {
 }
 
 tasks.shadowJar {
-    archiveBaseName.set("robot-odyssey-mcp")
+    archiveBaseName.set("breadboard-odyssey-mcp")
     archiveClassifier.set("all")
     mergeServiceFiles()
     exclude(
@@ -51,7 +51,7 @@ tasks.build {
 graalvmNative {
     binaries {
         named("main") {
-            imageName.set("robot-odyssey-mcp")
+            imageName.set("breadboard-odyssey-mcp")
             mainClass.set("com.tarpit.odyssey.Main")
             buildArgs.addAll(
                 "--no-fallback",
