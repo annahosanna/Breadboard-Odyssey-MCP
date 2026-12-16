@@ -137,7 +137,7 @@ public class WorldState {
 
     refreshAllPostMoveSensors();
     recordEvent(
-      "Dropped into Robotropolis Sewers (L1_ROBOT_BAY). Fleet online: SPARKY, CHECKERS, SCANNER."
+      "Dropped into Circuitropolis Sewers (L1_ROBOT_BAY). Fleet online: SPARKY, CHECKERS, SCANNER."
     );
   }
 
@@ -670,12 +670,12 @@ public class WorldState {
       allSentriesDisabled = true;
       sentries.forEach(s -> s.setActive(false));
       recordEvent(
-        "MCC SENTRY KILL-SWITCH ACTIVATED! All Sentries across Robotropolis permanently offline!"
+        "MCC SENTRY KILL-SWITCH ACTIVATED! All Sentries across Circuitropolis permanently offline!"
       );
     } else if (landed == 'T' && "CRYSTAL".equals(robot.getHeldItem())) {
       gameWon = true;
       recordEvent(
-        "VICTORY! Escaped Robotropolis via the Skyway Surface Transporter with the Resonance Crystal!"
+        "VICTORY! Escaped Circuitropolis via the Skyway Surface Transporter with the Resonance Crystal!"
       );
     }
     if (

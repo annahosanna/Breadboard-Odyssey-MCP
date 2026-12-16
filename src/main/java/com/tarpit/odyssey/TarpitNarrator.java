@@ -33,7 +33,7 @@ public final class TarpitNarrator {
     );
     sb.append(
       String.format(
-        "ROBOT ODYSSEY 40-ROOM TELEMETRY | TICK: %d | SENTRYIZED: %d | TURNSTILE: %dt\n",
+        "BREADBOARD ODYSSEY 40-ROOM TELEMETRY | TICK: %d | SENTRYIZED: %d | TURNSTILE: %dt\n",
         world.getGlobalTick(),
         world.getSentryizeCount(),
         world.getTurnstileTimer()

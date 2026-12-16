@@ -62,7 +62,7 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildFieldManualTool() {
     return asyncTool(
       "get_field_manual",
-      "Read the complete Robotropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, and Sentryize rules.",
+      "Read the complete Circuitropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, and Sentryize rules.",
       """
       {
         "type": "object",
@@ -71,7 +71,7 @@ public final class OdysseyMcpServerFactory {
       """,
       (world, args) ->
         """
-        === ROBOT ODYSSEY: OFFICIAL ROBOTROPOLIS FIELD MANUAL ===
+        === BREADBOARD ODYSSEY: OFFICIAL CIRUITROPOLIS FIELD MANUAL ===
 
         1. MAP SYMBOLS & TILES:
            # = Solid Wall (triggers BUMP_N/S/E/W)
@@ -218,7 +218,7 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildListRoomsTool() {
     return asyncTool(
       "list_all_rooms",
-      "List all 40 interconnected room IDs across Levels 1 to 5 of Robotropolis.",
+      "List all 40 interconnected room IDs across Levels 1 to 5 of Circuitropolis.",
       """
       {
       "type": "object",
@@ -227,7 +227,7 @@ public final class OdysseyMcpServerFactory {
       """,
       (world, args) -> {
         StringBuilder sb = new StringBuilder(
-          "ROBOTROPOLIS 40-ROOM DIRECTORY:\n"
+          "CIRUITROPOLIS 40-ROOM DIRECTORY:\n"
         );
         world
           .getRooms()
@@ -247,7 +247,7 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildInspectRoomTool() {
     return asyncTool(
       "inspect_room",
-      "View the schematic map, directional exits, and objective for any of the 40 Robotropolis rooms.",
+      "View the schematic map, directional exits, and objective for any of the 40 Circuitropolis rooms.",
       """
       {
       "type": "object",
@@ -466,7 +466,7 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildRunTicksTool() {
     return asyncTool(
       "run_simulation_ticks",
-      "Advance the global Robotropolis simulation clock by 1 to 15 ticks across all 40 rooms.",
+      "Advance the global Circuitropolis simulation clock by 1 to 15 ticks across all 40 rooms.",
       """
       {
       "type": "object",

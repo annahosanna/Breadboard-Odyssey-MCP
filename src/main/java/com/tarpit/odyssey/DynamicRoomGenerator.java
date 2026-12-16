@@ -613,7 +613,7 @@ public final class DynamicRoomGenerator {
       new RoomBlueprintSpec(
         "L2_JACK_IN_THE_BOT",
         "Level 2: Jack in the 'Bot Ascent",
-        "Ascend North stairs into Level 3 Robotropolis Streets.",
+        "Ascend North stairs into Level 3 Circuitropolis Streets.",
         Map.of(
           "W",
           new ExitLink("L2_NORTH_TERMINAL", 10, 3, null),

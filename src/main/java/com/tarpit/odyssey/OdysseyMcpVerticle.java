@@ -44,7 +44,7 @@ public class OdysseyMcpVerticle extends AbstractVerticle {
       .listen(8080)
       .onSuccess(server -> {
         System.out.println(
-          "Robot Odyssey 40-Room Stateless MCP Tarpit listening on http://localhost:8080/mcp"
+          "Breadboard Odyssey 40-Room Stateless MCP Tarpit listening on http://localhost:8080/mcp"
         );
         startPromise.complete();
       })
