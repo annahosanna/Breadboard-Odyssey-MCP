@@ -1,5 +1,6 @@
 package com.tarpit.odyssey;
 
+import io.modelcontextprotocol.json.McpJsonDefaults;
 import io.modelcontextprotocol.json.McpJsonMapper;
 import io.modelcontextprotocol.server.McpAsyncServer;
 import io.modelcontextprotocol.server.McpStatelessAsyncServer;
@@ -21,7 +22,7 @@ public class OdysseyMcpVerticle extends AbstractVerticle {
 
   @Override
   public void start(Promise startPromise) {
-    McpJsonMapper jsonMapper = McpJsonMapper.getDefault();
+    McpJsonMapper jsonMapper = McpJsonDefaults.getMapper();
     VertxStatelessMcpTransport transport = new VertxStatelessMcpTransport(
       vertx,
       jsonMapper,
