@@ -378,18 +378,22 @@ public final class OdysseyMcpServerFactory {
       """,
       (world, args) -> {
         String chipName = String.valueOf(args.get("chip_name")).toUpperCase();
-        List inputs = ((List) args.getOrDefault("input_aliases", List.of()))
+        List<String> inputs = (
+          (List) args.getOrDefault("input_aliases", List.of())
+        )
           .stream()
           .map(String::valueOf)
           .toList();
-        List outputs = ((List) args.getOrDefault("output_gate_ids", List.of()))
+        List<String> outputs = (
+          (List) args.getOrDefault("output_gate_ids", List.of())
+        )
           .stream()
           .map(String::valueOf)
           .toList();
         List<Map<String, Object>> rawGates = (List<
           Map<String, Object>
         >) args.getOrDefault("gates", List.of());
-        List parsedGates = new ArrayList<>();
+        List<Gate> parsedGates = new ArrayList<>();
         for (Map<String, Object> g : rawGates) {
           parsedGates.add(
             new Gate(

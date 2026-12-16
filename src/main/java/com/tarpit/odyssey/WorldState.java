@@ -983,10 +983,6 @@ public class WorldState {
     return worldSeed;
   }
 
-  // public List getTickTraceLog() {
-  //   return Collections.unmodifiableList(tickTraceLog);
-  // }
-
   public List<String> getTickTraceLog() {
     return tickTraceLog;
   }
@@ -1008,9 +1004,6 @@ public class WorldState {
     return rooms;
   }
 
-  // public List getSentries() {
-  //   return sentries;
-  // }
   public List<SentryEntity> getSentries() {
     return sentries;
   }
