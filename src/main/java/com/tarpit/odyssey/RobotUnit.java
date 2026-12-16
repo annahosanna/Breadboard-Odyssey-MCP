@@ -29,7 +29,7 @@ public class RobotUnit {
     this.roomId = startRoom;
     this.x = startX;
     this.y = startY;
-    this.battery = 300;
+    this.battery = 500;
     loadFactoryWiring();
   }
 
@@ -39,7 +39,7 @@ public class RobotUnit {
     chipInstanceMemory.clear();
     wires.clear();
     signalBus.clear();
-    battery = 300;
+    battery = 500;
 
     switch (name) {
       case "SPARKY" -> {
@@ -223,7 +223,7 @@ public class RobotUnit {
       j.getInteger("x"),
       j.getInteger("y")
     );
-    r.battery = j.getInteger("battery", 300);
+    r.battery = j.getInteger("battery", 500);
     r.heldItem = j.getString("heldItem");
     r.remoteEnabled = j.getBoolean("remoteEnabled", true);
 
@@ -312,7 +312,7 @@ public class RobotUnit {
   }
 
   public void rechargeBattery(int amount) {
-    this.battery = Math.max(0, Math.min(300, this.battery + amount));
+    this.battery = Math.max(0, Math.min(500, this.battery + amount));
   }
 
   public String getHeldItem() {

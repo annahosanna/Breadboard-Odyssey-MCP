@@ -5,6 +5,9 @@ import java.util.*;
 
 public final class DynamicRoomGenerator {
 
+  public static final int ROOM_W = 24;
+  public static final int ROOM_H = 16;
+
   private record RoomBlueprintSpec(
     String id,
     String levelName,
@@ -165,65 +168,72 @@ public final class DynamicRoomGenerator {
     RoomBlueprintSpec spec,
     long baseSeed
   ) {
-    final int W = 12;
-    final int H = 8;
+    final int W = ROOM_W; // 24
+    final int H = ROOM_H; // 16
+    final int midX = W / 2; // 12 (uses 11 & 12)
+    final int midY = H / 2; // 8  (uses 7 & 8)
 
-    for (int attempt = 0; attempt < 200; attempt++) {
+    for (int attempt = 0; attempt < 250; attempt++) {
       Random rng = new Random(baseSeed + attempt * 7919L);
       char[][] grid = new char[H][W];
       for (int y = 0; y < H; y++) {
         Arrays.fill(grid[y], '#');
       }
 
-      carveNavigableInterior(grid, rng);
+      // 1. Carve winding corridors + braided loops so objectives require multi-turn navigation
+      carveWindingBraidedMaze(grid, rng);
 
+      // 2. Open centered directional portals & 2-tile entry vestibules
       List<int[]> mandatoryAnchors = new ArrayList<>();
       if (spec.exits().containsKey("N")) {
-        grid[0][5] = '.';
-        grid[0][6] = '.';
-        grid[1][5] = '.';
-        grid[1][6] = '.';
-        mandatoryAnchors.add(new int[] { 5, 1 });
+        grid[0][midX - 1] = '.';
+        grid[0][midX] = '.';
+        grid[1][midX - 1] = '.';
+        grid[1][midX] = '.';
+        mandatoryAnchors.add(new int[] { midX - 1, 1 });
       }
       if (spec.exits().containsKey("S")) {
-        grid[H - 1][5] = '.';
-        grid[H - 1][6] = '.';
-        grid[H - 2][5] = '.';
-        grid[H - 2][6] = '.';
-        mandatoryAnchors.add(new int[] { 5, H - 2 });
+        grid[H - 1][midX - 1] = '.';
+        grid[H - 1][midX] = '.';
+        grid[H - 2][midX - 1] = '.';
+        grid[H - 2][midX] = '.';
+        mandatoryAnchors.add(new int[] { midX - 1, H - 2 });
       }
       if (spec.exits().containsKey("W")) {
-        grid[3][0] = 'W';
-        grid[4][0] = 'W';
-        grid[3][1] = '.';
-        grid[4][1] = '.';
-        mandatoryAnchors.add(new int[] { 1, 3 });
+        grid[midY - 1][0] = 'W';
+        grid[midY][0] = 'W';
+        grid[midY - 1][1] = '.';
+        grid[midY][1] = '.';
+        mandatoryAnchors.add(new int[] { 1, midY - 1 });
       }
       if (spec.exits().containsKey("E")) {
-        grid[3][W - 1] = 'E';
-        grid[4][W - 1] = 'E';
-        grid[3][W - 2] = '.';
-        grid[4][W - 2] = '.';
-        mandatoryAnchors.add(new int[] { W - 2, 3 });
+        grid[midY - 1][W - 1] = 'E';
+        grid[midY][W - 1] = 'E';
+        grid[midY - 1][W - 2] = '.';
+        grid[midY][W - 2] = '.';
+        mandatoryAnchors.add(new int[] { W - 2, midY - 1 });
       }
 
+      // Clear spawn zone in L1_ROBOT_BAY and L1_HOLDING_CELL
       if (
         "L1_ROBOT_BAY".equals(spec.id()) || "L1_HOLDING_CELL".equals(spec.id())
       ) {
-        for (int y = 2; y <= 4; y++) {
-          for (int x = 2; x <= 6; x++) grid[y][x] = '.';
+        for (int y = 2; y <= 5; y++) {
+          for (int x = 2; x <= 7; x++) grid[y][x] = '.';
         }
         mandatoryAnchors.add(new int[] { 2, 3 });
       }
 
+      // 3. Optional vertical Force-Field divider ('F') down the center (x = midX)
       if (spec.hasForceFieldDivider()) {
         for (int y = 1; y < H - 1; y++) {
-          grid[y][5] = 'F';
+          grid[y][midX] = 'F';
         }
       }
 
+      // 4. Collect candidate interior floor cells away from immediate doorway thresholds
       List<int[]> floorCells = new ArrayList<>();
-      for (int y = 1; y < H - 1; y++) {
+      for (int y = 2; y < H - 2; y++) {
         for (int x = 2; x < W - 2; x++) {
           if (grid[y][x] == '.') {
             floorCells.add(new int[] { x, y });
@@ -234,22 +244,24 @@ public final class DynamicRoomGenerator {
 
       if (
         floorCells.size() <
-        spec.requiredFeatures().size() + spec.hazardCount() + 4
+        spec.requiredFeatures().size() + spec.hazardCount() + 8
       ) {
         continue;
       }
 
+      // 5. Place required room features ('*', '1'-'4', 'T', 'W', etc.)
       int cursor = 0;
       for (char feat : spec.requiredFeatures()) {
         int[] pos = floorCells.get(cursor++);
         if (spec.hasForceFieldDivider()) {
-          pos = findSideCell(floorCells, feat == '*', 5);
+          pos = findSideCell(floorCells, feat == '*', midX);
         }
         if (pos == null) break;
         grid[pos[1]][pos[0]] = feat;
         mandatoryAnchors.add(pos);
       }
 
+      // 6. Place hazards ('V', 'M', 'L', '^') off the critical path
       for (
         int h = 0;
         h < spec.hazardCount() && cursor < floorCells.size();
@@ -261,6 +273,7 @@ public final class DynamicRoomGenerator {
         }
       }
 
+      // 7. Verify BFS reachability across all portals and objective tiles
       if (isRoomSolvable(grid, mandatoryAnchors, spec.hasForceFieldDivider())) {
         String[] rows = new String[H];
         for (int y = 0; y < H; y++) {
@@ -277,8 +290,65 @@ public final class DynamicRoomGenerator {
     }
 
     throw new IllegalStateException(
-      "Failed to synthesize solvable layout for " + spec.id()
+      "Failed to synthesize solvable 24x16 layout for " + spec.id()
     );
+  }
+
+  private static void carveWindingBraidedMaze(char[][] grid, Random rng) {
+    int H = grid.length;
+    int W = grid[0].length;
+
+    // Randomized DFS spanning-tree carving on odd interior coordinates (1, 3, 5, ...)
+    boolean[][] visited = new boolean[H][W];
+    Deque<int[]> stack = new ArrayDeque<>();
+    int startX = 1 + 2 * rng.nextInt((W - 2) / 2);
+    int startY = 1 + 2 * rng.nextInt((H - 2) / 2);
+    visited[startY][startX] = true;
+    grid[startY][startX] = '.';
+    stack.push(new int[] { startX, startY });
+
+    int[][] stepDirs = {
+      { 2, 0 },
+      { -2, 0 },
+      { 0, 2 },
+      { 0, -2 },
+    };
+    while (!stack.isEmpty()) {
+      int[] curr = stack.peek();
+      List<int[]> neighbors = new ArrayList<>();
+      for (int[] d : stepDirs) {
+        int nx = curr[0] + d[0];
+        int ny = curr[1] + d[1];
+        if (
+          nx >= 1 && nx < W - 1 && ny >= 1 && ny < H - 1 && !visited[ny][nx]
+        ) {
+          neighbors.add(new int[] {
+            nx,
+            ny,
+            curr[0] + d[0] / 2,
+            curr[1] + d[1] / 2,
+          });
+        }
+      }
+      if (neighbors.isEmpty()) {
+        stack.pop();
+      } else {
+        int[] chosen = neighbors.get(rng.nextInt(neighbors.size()));
+        visited[chosen[1]][chosen[0]] = true;
+        grid[chosen[3]][chosen[2]] = '.'; // Knock down wall between cells
+        grid[chosen[1]][chosen[0]] = '.';
+        stack.push(new int[] { chosen[0], chosen[1] });
+      }
+    }
+
+    // Braid ~22% of interior walls into loops & 2x2 passing alcoves so robots can maneuver around Sentries
+    for (int y = 2; y < H - 2; y++) {
+      for (int x = 2; x < W - 2; x++) {
+        if (grid[y][x] == '#' && rng.nextDouble() < 0.22) {
+          grid[y][x] = '.';
+        }
+      }
+    }
   }
 
   private static void carveNavigableInterior(char[][] grid, Random rng) {

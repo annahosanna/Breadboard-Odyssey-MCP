@@ -84,6 +84,9 @@ public final class TarpitNarrator {
       .append(")\n");
     sb.append("OBJECTIVE: ")
       .append(currentRoom.getObjectiveHint())
+      .append("\n");
+    sb.append("ROOM EXITS: ")
+      .append(currentRoom.getDirectionalExits().keySet())
       .append("\n\n");
 
     String renderedMap = world.renderRoomMap(currentRoom.getId());
@@ -114,24 +117,38 @@ public final class TarpitNarrator {
       );
     }
 
-    sb.append("\n--- ACTIVE SENTRIES & WORLD ITEMS ---\n");
+    sb.append("\n--- LOCAL SENTRIES & ITEMS IN [")
+      .append(currentRoom.getId())
+      .append("] ---\n");
+    boolean foundLocalEntity = false;
     for (SentryEntity se : world.getSentries()) {
-      sb.append(
-        String.format(
-          "  %-13s | Room: %-22s | Pos: (%d,%d) | Status: %s\n",
-          se.getId(),
-          se.getRoomId(),
-          se.getX(),
-          se.getY(),
-          se.isActive() ? "PATROLLING" : "DISABLED"
-        )
-      );
+      if (se.getRoomId().equals(currentRoom.getId())) {
+        foundLocalEntity = true;
+        sb.append(
+          String.format(
+            "  SENTRY %-13s | Pos: (%d,%d) | Status: %s\n",
+            se.getId(),
+            se.getX(),
+            se.getY(),
+            se.isActive() ? "PATROLLING" : "DISABLED"
+          )
+        );
+      }
     }
-    world
-      .getWorldItems()
-      .forEach((loc, item) ->
-        sb.append("  ITEM ").append(item).append(" @ ").append(loc).append("\n")
-      );
+    String roomPrefix = currentRoom.getId() + ":";
+    for (var entry : world.getWorldItems().entrySet()) {
+      if (entry.getKey().startsWith(roomPrefix)) {
+        foundLocalEntity = true;
+        sb.append("  ITEM ")
+          .append(entry.getValue())
+          .append(" @ ")
+          .append(entry.getKey())
+          .append("\n");
+      }
+    }
+    if (!foundLocalEntity) {
+      sb.append("  (None in this room)\n");
+    }
 
     sb.append("\n--- BURNED CUSTOM 8-PIN IC LIBRARY ---\n");
     world
@@ -199,7 +216,7 @@ public final class TarpitNarrator {
       --- MULTI-ROOM ENGINEERING & ANTI-SENTRYIZE VERIFICATION ---
       Before issuing your next MCP tool call (or call get_field_manual for full specs), verify:
       1. SENTRY EVASION: Confirm SENTRY_RADAR / MINE_SENSOR logic prevents capture (SENTRYIZE deportation to L1_HOLDING_CELL) or hazard resets.
-      2. MULTI-ROBOT COORDINATION: Toggle remote power OFF on parked robots to preserve battery during Level 3 Magnetic Storms.
+      2. MULTI-ROBOT COORDINATION: Use select_robot to view another robot's room/breadboard, or toggle remote power OFF on parked robots.
       3. CUSTOM CHIPS & TERMINALS: Use burn_custom_chip to replicate reusable steering circuits and read_floppy_disk at ('I') terminals for puzzle clues.
       """
     );

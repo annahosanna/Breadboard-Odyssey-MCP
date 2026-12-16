@@ -209,13 +209,16 @@ public class WorldState {
     RoomDefinition room = rooms.get(roomId);
     if (room == null) return new int[] { 2, 3 };
 
+    int midX = room.width() / 2;
+    int midY = room.height() / 2;
     int[][] vestibules = {
-      { 5, 6 },
-      { 1, 3 },
-      { 10, 3 },
-      { 5, 1 },
-      { 2, 3 },
+      { midX - 1, room.height() - 2 }, // South entry
+      { 1, midY - 1 }, // West entry
+      { room.width() - 2, midY - 1 }, // East entry
+      { midX - 1, 1 }, // North entry
+      { 2, 3 }, // Spawn fallback
     };
+
     for (int[] v : vestibules) {
       int vx = v[0],
         vy = v[1];
@@ -348,7 +351,7 @@ public class WorldState {
   public void executeTicks(int steps) {
     tickTraceLog.clear();
     recentEvents.clear();
-    int clamped = Math.max(1, Math.min(steps, 15));
+    int clamped = Math.max(1, Math.min(steps, 25));
     for (int i = 0; i < clamped; i++) {
       if (gameWon) break;
       globalTick++;
@@ -859,8 +862,14 @@ public class WorldState {
           .findFirst();
 
         if (botHere.isPresent()) {
-          String bName = botHere.get().getName();
-          sb.append("STREETBOT".equals(bName) ? 'B' : bName.charAt(0));
+          char icon = switch (botHere.get().getName()) {
+            case "SPARKY" -> 'S';
+            case "CHECKERS" -> 'C';
+            case "SCANNER" -> 'N';
+            case "STREETBOT" -> 'B';
+            default -> '?';
+          };
+          sb.append(icon);
         } else if (
           "L5_PINTO_GARAGE".equals(roomId) && x == pintoX && y == pintoY
         ) {
