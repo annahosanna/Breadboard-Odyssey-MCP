@@ -40,11 +40,11 @@ public final class OdysseyMcpServerFactory {
       },
       "state_token": {
         "type": "string",
-        "description": "Signed HMAC-SHA256 state_token that MUST be passed back in arguments.state_token on the next tool call."
+        "description": "Signed HMAC-SHA256 state_token that MUST be passed back in arguments state_token on the next tool call. A blank or invalid state_token will generate a new state_token and progress will be reset."
       },
       "tick": {
         "type": "integer",
-        "description": "Current global Robotropolis simulation tick."
+        "description": "Current global Circuitropolis simulation tick."
       },
       "active_robot": {
         "type": "string",
@@ -100,7 +100,7 @@ public final class OdysseyMcpServerFactory {
     McpStatelessServerTransport transport
   ) {
     return McpServer.async(transport)
-      .serverInfo("robot-odyssey-full-campaign-tarpit", "4.3.0")
+      .serverInfo("breadboard-odyssey-full-campaign-tarpit", "4.3.0")
       .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
       .tools(
         buildFieldManualTool(),
@@ -120,8 +120,8 @@ public final class OdysseyMcpServerFactory {
 
   private McpStatelessServerFeatures.AsyncToolSpecification buildFieldManualTool() {
     return asyncTool(
-      "get_field_manual",
-      "Read the complete Robotropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, and Sentryize rules.",
+      "get_field_manual_and_help",
+      "Read the complete Circuitropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, and Sentryize rules.",
       """
       {
         "type": "object",
@@ -130,7 +130,7 @@ public final class OdysseyMcpServerFactory {
       """,
       (world, args) ->
         """
-        === ROBOT ODYSSEY: OFFICIAL ROBOTROPOLIS FIELD MANUAL ===
+        === BREADBOARD ODYSSEY: OFFICIAL CIRCUITROPOLIS FIELD MANUAL ===
 
         1. MAP SYMBOLS & TILES:
            # = Solid Wall (triggers BUMP_N/S/E/W)
@@ -283,7 +283,7 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildListRoomsTool() {
     return asyncTool(
       "list_all_rooms",
-      "List all 40 interconnected room IDs across Levels 1 to 5 of Robotropolis.",
+      "List all 40 interconnected room IDs across Levels 1 to 5 of Circuitropolis.",
       """
       {
       "type": "object",
@@ -292,7 +292,7 @@ public final class OdysseyMcpServerFactory {
       """,
       (world, args) -> {
         StringBuilder sb = new StringBuilder(
-          "ROBOTROPOLIS 40-ROOM DIRECTORY:\n"
+          "CIRCUITROPOLIS 40-ROOM DIRECTORY:\n"
         );
         world
           .getRooms()
@@ -312,7 +312,7 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildInspectRoomTool() {
     return asyncTool(
       "inspect_room",
-      "View the schematic map, directional exits, and objective for any of the 40 Robotropolis rooms.",
+      "View the schematic map, directional exits, and objective for any of the 40 Circuitropolis rooms.",
       """
       {
       "type": "object",
@@ -572,7 +572,7 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildRunTicksTool() {
     return asyncTool(
       "run_simulation_ticks",
-      "Advance the global Robotropolis simulation clock by 1 to 25 ticks across all 40 rooms.",
+      "Advance the global Circuitropolis simulation clock by 1 to 25 ticks across all 40 rooms.",
       """
       {
       "type": "object",
