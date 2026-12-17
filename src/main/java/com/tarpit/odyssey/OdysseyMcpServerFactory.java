@@ -121,7 +121,7 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildFieldManualTool() {
     return asyncTool(
       "get_field_manual",
-      "Read the complete Robotropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, Sentryize rules, multi-robot navigation, and Field Mode breadboard locking.",
+      "Read the complete Circuitropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, Sentryize rules, multi-robot navigation, and Field Mode breadboard locking.",
       """
       {
         "type": "object",
@@ -130,7 +130,7 @@ public final class OdysseyMcpServerFactory {
       """,
       (world, args) ->
         """
-        === BREADBOARD ODYSSEY: OFFICIAL ROBOTROPOLIS FIELD MANUAL ===
+        === BREADBOARD ODYSSEY: OFFICIAL CIRCUITROPOLIS FIELD MANUAL ===
 
         1. MAP SYMBOLS & TILES:
            # = Solid Wall (triggers BUMP_N/S/E/W)
@@ -582,7 +582,7 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildRunTicksTool() {
     return asyncTool(
       "run_simulation_ticks",
-      "Advance the global Robotropolis simulation clock by 1 to 25 ticks across all 40 rooms. Locks active robots' breadboards into Field Mode until they enter a new room or reset_robot is called.",
+      "Advance the global Circuitropolis simulation clock by 1 to 25 ticks across all 40 rooms. Locks active robots' breadboards into Field Mode until they enter a new room or reset_robot is called.",
       """
       {
       "type": "object",
