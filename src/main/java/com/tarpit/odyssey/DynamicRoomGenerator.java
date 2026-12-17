@@ -5,8 +5,8 @@ import java.util.*;
 
 public final class DynamicRoomGenerator {
 
-  public static final int ROOM_W = 48; // 24
-  public static final int ROOM_H = 48; // 16
+  public static final int ROOM_W = 32; // 24
+  public static final int ROOM_H = 32; // 16
 
   private record RoomBlueprintSpec(
     String id,
