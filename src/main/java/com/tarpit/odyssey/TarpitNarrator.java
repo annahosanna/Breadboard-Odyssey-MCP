@@ -110,7 +110,7 @@ public final class TarpitNarrator {
           r.getX(),
           r.getY(),
           r.getBattery(),
-          r.MAX_BATTERY,
+          r.maxBattery,
           r.getHeldItem() == null ? "NONE" : r.getHeldItem(),
           r.isRemoteEnabled() ? "ON" : "OFF",
           activeSensors.isEmpty() ? "NONE" : String.join(",", activeSensors)

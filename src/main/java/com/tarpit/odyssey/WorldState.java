@@ -580,7 +580,7 @@ public class WorldState {
     if (
       (landed == 'L' && globalTick % 2 == 0) || landed == 'V' || landed == 'M'
     ) {
-      robot.rechargeBattery(-1 * robot.MAX_BATTERY);
+      robot.rechargeBattery(-1 * robot.maxBattery);
       robot.loadFactoryWiring();
       recordEvent(
         "[" +
@@ -631,7 +631,7 @@ public class WorldState {
       }
     }
     if (landed == 'R') {
-      robot.rechargeBattery(robot.MAX_BATTERY);
+      robot.rechargeBattery(robot.maxBattery);
       recordEvent(
         "[" +
           robot.getName() +

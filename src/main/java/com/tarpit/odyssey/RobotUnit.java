@@ -16,6 +16,7 @@ public class RobotUnit {
   private int battery;
   private String heldItem;
   private boolean remoteEnabled = true;
+  public int maxBattery;
 
   private final Map<String, Gate> gates = new LinkedHashMap<>();
   private final List<String> installedChipNames = new ArrayList<>();
@@ -23,14 +24,14 @@ public class RobotUnit {
     new HashMap<>();
   private final List<Wire> wires = new ArrayList<>();
   private final Map<String, Boolean> signalBus = new HashMap<>();
-  public int MAX_BATTERY = 500;
 
   public RobotUnit(String name, String startRoom, int startX, int startY) {
     this.name = name;
     this.roomId = startRoom;
     this.x = startX;
     this.y = startY;
-    this.battery = this.MAX_BATTERY;
+    this.maxBattery = 500;
+    this.battery = this.maxBattery;
     loadFactoryWiring();
   }
 
@@ -40,7 +41,7 @@ public class RobotUnit {
     chipInstanceMemory.clear();
     wires.clear();
     signalBus.clear();
-    battery = this.MAX_BATTERY;
+    battery = this.maxBattery;
 
     switch (name) {
       case "SPARKY" -> {
@@ -224,7 +225,7 @@ public class RobotUnit {
       j.getInteger("x"),
       j.getInteger("y")
     );
-    r.battery = j.getInteger("battery", this.MAX_BATTERY);
+    r.battery = j.getInteger("battery", r.maxBattery);
     r.heldItem = j.getString("heldItem");
     r.remoteEnabled = j.getBoolean("remoteEnabled", true);
 
@@ -315,7 +316,7 @@ public class RobotUnit {
   public void rechargeBattery(int amount) {
     this.battery = Math.max(
       0,
-      Math.min(this.MAX_BATTERY, this.battery + amount)
+      Math.min(this.maxBattery, this.battery + amount)
     );
   }
 
