@@ -183,18 +183,18 @@ public final class DynamicRoomGenerator {
       // 1. Carve winding corridors + braided loops so objectives require multi-turn navigation
       carveWindingBraidedMaze(grid, rng);
 
-      // 2. Open centered directional portals & 2-tile entry vestibules
+      // 2. Open centered directional portals & 2-tile entry vestibules ('=' for N/S so 'N' stays SCANNER)
       List<int[]> mandatoryAnchors = new ArrayList<>();
       if (spec.exits().containsKey("N")) {
-        grid[0][midX - 1] = '.';
-        grid[0][midX] = '.';
+        grid[0][midX - 1] = '=';
+        grid[0][midX] = '=';
         grid[1][midX - 1] = '.';
         grid[1][midX] = '.';
         mandatoryAnchors.add(new int[] { midX - 1, 1 });
       }
       if (spec.exits().containsKey("S")) {
-        grid[H - 1][midX - 1] = '.';
-        grid[H - 1][midX] = '.';
+        grid[H - 1][midX - 1] = '=';
+        grid[H - 1][midX] = '=';
         grid[H - 2][midX - 1] = '.';
         grid[H - 2][midX] = '.';
         mandatoryAnchors.add(new int[] { midX - 1, H - 2 });
