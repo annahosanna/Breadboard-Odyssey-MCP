@@ -576,7 +576,7 @@ public final class DynamicRoomGenerator {
       new RoomBlueprintSpec(
         "L2_PICADILLY_CIRCUIT",
         "Level 2: Picadilly Circuit Station",
-        "Step on Crystal Recharger ('R') for 300/300 battery, or continue East to Cobble Bot.",
+        "Step on Crystal Recharger ('R') for to recharge battery, or continue East to Cobble Bot.",
         Map.of(
           "W",
           new ExitLink("L2_CENTRAL_CONCOURSE", 10, 3, null),

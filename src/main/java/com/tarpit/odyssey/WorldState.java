@@ -195,7 +195,7 @@ public class WorldState {
     refreshAllPostMoveSensors();
 
     String msg = String.format(
-      "ROOM RESET: %s restored to 300/300 battery, breadboard reset to factory defaults, and repositioned to %s entry (%d,%d).",
+      "ROOM RESET: %s restored to full battery, breadboard reset to factory defaults, and repositioned to %s entry (%d,%d).",
       robotName,
       currentRoomId,
       safeEntry[0],
@@ -580,7 +580,7 @@ public class WorldState {
     if (
       (landed == 'L' && globalTick % 2 == 0) || landed == 'V' || landed == 'M'
     ) {
-      robot.rechargeBattery(-300);
+      robot.rechargeBattery(-1 * robot.MAX_BATTERY);
       robot.loadFactoryWiring();
       recordEvent(
         "[" +
@@ -631,11 +631,11 @@ public class WorldState {
       }
     }
     if (landed == 'R') {
-      robot.rechargeBattery(300);
+      robot.rechargeBattery(robot.MAX_BATTERY);
       recordEvent(
         "[" +
           robot.getName() +
-          "] recharged to 300/300 at Crystal Recharging Station!"
+          "] fully recharged battery at Crystal Recharging Station!"
       );
     } else if (landed == 'D' && "F12_BASE_FORM".equals(robot.getHeldItem())) {
       robot.setHeldItem("F12_STAMPED");

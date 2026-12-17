@@ -104,12 +104,13 @@ public final class TarpitNarrator {
       }
       sb.append(
         String.format(
-          "  %-9s | Room: %-22s | Pos: (%d,%d) | Batt: %3d/300 | Cargo: %-16s | Remote: %-3s | HighSensors: %s\n",
+          "  %-9s | Room: %-22s | Pos: (%d,%d) | Batt: %3d/%d | Cargo: %-16s | Remote: %-3s | HighSensors: %s\n",
           r.getName(),
           r.getRoomId(),
           r.getX(),
           r.getY(),
           r.getBattery(),
+          r.MAX_BATTERY,
           r.getHeldItem() == null ? "NONE" : r.getHeldItem(),
           r.isRemoteEnabled() ? "ON" : "OFF",
           activeSensors.isEmpty() ? "NONE" : String.join(",", activeSensors)
@@ -249,6 +250,7 @@ public final class TarpitNarrator {
     } else {
       glossary.put('W', "West Room Exit Portal");
     }
+    glossary.put('=', "North / South Room Exit Portal");
     glossary.put(
       'A',
       "Ampire Neutralization Pedestal (drop BLACK_CRYSTAL here)"
@@ -257,10 +259,7 @@ public final class TarpitNarrator {
       'O',
       "Subway Turnstile Slot (drop SUBWAY_TOKEN here to open North exit for 8 ticks)"
     );
-    glossary.put(
-      'R',
-      "Crystal Recharging Station (restores battery to 300/300)"
-    );
+    glossary.put('R', "Crystal Recharging Station (recharges battery)");
     glossary.put(
       'I',
       "Floppy Disk Terminal (call read_floppy_disk when standing on or adjacent)"

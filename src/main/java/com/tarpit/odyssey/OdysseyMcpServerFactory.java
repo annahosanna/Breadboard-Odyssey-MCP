@@ -120,8 +120,8 @@ public final class OdysseyMcpServerFactory {
 
   private McpStatelessServerFeatures.AsyncToolSpecification buildFieldManualTool() {
     return asyncTool(
-      "get_field_manual_and_help",
-      "Read the complete Circuitropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, and Sentryize rules.",
+      "get_field_manual",
+      "Read the complete Circuitropolis Field Manual for help covering all map symbols, logic gate truth tables, sensor/actuator pins, and Sentryize rules.",
       """
       {
         "type": "object",
@@ -145,7 +145,7 @@ public final class OdysseyMcpServerFactory {
            W = West Room Exit Portal (or Counterweight Scale in L5_PINTO_GARAGE)
            A = Ampire Neutralization Pedestal (drop BLACK_CRYSTAL here)
            O = Subway Turnstile Slot (drop SUBWAY_TOKEN here to unlock North exit for 8 ticks)
-           R = Crystal Battery Recharging Station (restores battery to 500/500)
+           R = Crystal Battery Recharging Station (full recharges battery)
            I = Floppy Disk Terminal (call read_floppy_disk when standing on or adjacent)
            D = Bureau-bo-crat Permit Desk (stamps F12_BASE_FORM into F12_STAMPED)
            F = MCC Colored Force Field (blocks SPARKY and any robot carrying cargo)
@@ -189,7 +189,7 @@ public final class OdysseyMcpServerFactory {
         5. SENTRYIZE & HAZARD RULES:
            - Entering within 1 tile (Chebyshev distance <= 1) of an active Sentry ('!') triggers SENTRYIZE: held cargo is confiscated back to its pedestal and the robot is deported to L1_HOLDING_CELL.
            - Stepping on an active Laser ('L' on even ticks), High-Voltage ('V'), or Mine ('M') drains battery to 0 and resets the robot's breadboard to factory defaults.
-           - Use reset_robot to perform an emergency factory reset (500/500 battery, default wiring) and return the robot to its current room's entry vestibule if it stalls or gets wedged.
+           - Use reset_robot to perform an emergency factory reset (recharge battery, default wiring) and return the robot to its current room's entry vestibule if it stalls or gets wedged.
 
         6. MULTI-ROBOT FLEET & ROOM NAVIGATION:
           - Each robot (SPARKY, CHECKERS, SCANNER, and rescued STREETBOT) operates independently with its own breadboard, battery, cargo slot, and room position.
@@ -260,7 +260,7 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildResetRobotTool() {
     return asyncTool(
       "reset_robot",
-      "Emergency factory reset for a stuck or battery-depleted robot: restores battery to 500/500, reverts breadboard wiring to factory defaults, drops held cargo on its current tile, and repositions it at the current room's entry.",
+      "Emergency factory reset for a stuck or battery-depleted robot: restores battery to full charge, reverts breadboard wiring to factory defaults, drops held cargo on its current tile, and repositions it at the current room's entry.",
       """
       {
       "type": "object",
