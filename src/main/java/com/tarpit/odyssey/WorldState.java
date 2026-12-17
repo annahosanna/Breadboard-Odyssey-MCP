@@ -352,6 +352,11 @@ public class WorldState {
     tickTraceLog.clear();
     recentEvents.clear();
     int clamped = Math.max(1, Math.min(steps, 25));
+    for (RobotUnit robot : robots.values()) {
+      if (robot.isRemoteEnabled()) {
+        robot.setWiringLocked(true);
+      }
+    }
     for (int i = 0; i < clamped; i++) {
       if (gameWon) break;
       globalTick++;
@@ -474,12 +479,16 @@ public class WorldState {
       (robot.isHigh("THRUST_E") ? 1 : 0) - (robot.isHigh("THRUST_W") ? 1 : 0);
     int dy =
       (robot.isHigh("THRUST_S") ? 1 : 0) - (robot.isHigh("THRUST_N") ? 1 : 0);
+
+    // Level 4 Ventilation Shaft updraft ('^') pushes robot 1 tile North unless countering
     if (
       "L4_VENTILATION_SHAFT".equals(room.getId()) &&
       room.tileAt(robot.getX(), robot.getY()) == '^'
     ) {
       dy -= 1;
     }
+
+    // Level 2 BART Train Car radio dispatch
     if (
       "L2_SUBWAY_TRAIN_CAR".equals(room.getId()) &&
       robot.isHigh("ANTENNA_TX") &&
@@ -492,25 +501,30 @@ public class WorldState {
           "] broadcasted ANTENNA_TX! BART Express Train arrived at L2_NORTH_TERMINAL!"
       );
     }
+
     int nextX = robot.getX() + dx;
     int nextY = robot.getY() + dy;
+
     String exitDir = null;
     if (nextY < 0) exitDir = "N";
     else if (nextY >= room.height()) exitDir = "S";
     else if (nextX >= room.width()) exitDir = "E";
     else if (nextX < 0) exitDir = "W";
+
     if (exitDir != null && room.getDirectionalExits().containsKey(exitDir)) {
       RoomDefinition.ExitLink link = room.getDirectionalExits().get(exitDir);
       if (canPassRequirement(robot, link.requiredFlagOrItem())) {
         robot.setRoomId(link.targetRoom());
         robot.setPos(link.targetX(), link.targetY());
+        robot.setWiringLocked(false); // Entered new room: Workbench unlocked for next room's puzzle!
         recordEvent(
           "[" +
             robot.getName() +
             "] crossed " +
             exitDir +
             " into " +
-            link.targetRoom()
+            link.targetRoom() +
+            " (Workbench UNLOCKED)"
         );
         return;
       } else {
@@ -525,6 +539,8 @@ public class WorldState {
         return;
       }
     }
+
+    // Level 5 Ford Pinto Towing ('P' pushed onto dynamic scale tile 'W' when GRABBER is HIGH)
     if (
       "L5_PINTO_GARAGE".equals(room.getId()) &&
       nextX == pintoX &&
@@ -563,6 +579,7 @@ public class WorldState {
       }
       return;
     }
+
     char targetTile = room.tileAt(nextX, nextY);
     if (
       targetTile == 'F' &&
@@ -573,15 +590,18 @@ public class WorldState {
       );
       return;
     }
+
     if (targetTile != '#') {
       robot.setPos(nextX, nextY);
     }
+
     char landed = room.tileAt(robot.getX(), robot.getY());
+
     if (
       (landed == 'L' && globalTick % 2 == 0) || landed == 'V' || landed == 'M'
     ) {
       robot.rechargeBattery(-1 * robot.maxBattery);
-      robot.loadFactoryWiring();
+      robot.loadFactoryWiring(); // Resets wiring & unlocks breadboard
       recordEvent(
         "[" +
           robot.getName() +
@@ -593,6 +613,8 @@ public class WorldState {
       );
       return;
     }
+
+    // Grabber pickup / drop
     String posKey = robot.getRoomId() + ":" + robot.getX() + "," + robot.getY();
     if (robot.isHigh("GRABBER")) {
       if (robot.getHeldItem() == null && worldItems.containsKey(posKey)) {
@@ -615,6 +637,7 @@ public class WorldState {
           robot.getY() +
           ")"
       );
+
       if (
         landed == 'A' && "BLACK_CRYSTAL".equals(dropped) && !ampireNeutralized
       ) {
@@ -630,12 +653,18 @@ public class WorldState {
         recordEvent("SUBWAY_TOKEN accepted! Turnstile open for 8 ticks!");
       }
     }
+
+    // Room tile triggers
     if (landed == 'R') {
       robot.rechargeBattery(robot.maxBattery);
       recordEvent(
         "[" +
           robot.getName() +
-          "] fully recharged battery at Crystal Recharging Station!"
+          "] recharged to " +
+          robot.maxBattery +
+          "/" +
+          robot.maxBattery +
+          " at Crystal Recharging Station!"
       );
     } else if (landed == 'D' && "F12_BASE_FORM".equals(robot.getHeldItem())) {
       robot.setHeldItem("F12_STAMPED");
@@ -681,6 +710,8 @@ public class WorldState {
         "VICTORY! Escaped Circuitropolis via the Skyway Surface Transporter with the Resonance Crystal!"
       );
     }
+
+    // MCC Quadrant Buttons (Q1-Q4)
     if (
       "L4_HIGH_VOLTAGE_ROOM".equals(room.getId()) &&
       landed == '1' &&

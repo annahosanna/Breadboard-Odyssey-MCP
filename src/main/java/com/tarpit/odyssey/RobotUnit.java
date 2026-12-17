@@ -24,6 +24,7 @@ public class RobotUnit {
     new HashMap<>();
   private final List<Wire> wires = new ArrayList<>();
   private final Map<String, Boolean> signalBus = new HashMap<>();
+  private boolean wiringLocked = false;
 
   public RobotUnit(String name, String startRoom, int startX, int startY) {
     this.name = name;
@@ -35,7 +36,28 @@ public class RobotUnit {
     loadFactoryWiring();
   }
 
+  public boolean isWiringLocked() {
+    return wiringLocked;
+  }
+
+  public void setWiringLocked(boolean locked) {
+    this.wiringLocked = locked;
+  }
+
+  private String checkUnlocked() {
+    if (wiringLocked) {
+      return (
+        "ERROR: [" +
+        name +
+        "] breadboard is LOCKED in FIELD MODE! Robots must navigate the room autonomously. " +
+        "Cross into a new room to unlock the workbench, or call reset_robot to recall to room entry and reset wiring."
+      );
+    }
+    return null;
+  }
+
   public final void loadFactoryWiring() {
+    this.wiringLocked = false;
     gates.clear();
     installedChipNames.clear();
     chipInstanceMemory.clear();
@@ -73,6 +95,8 @@ public class RobotUnit {
   }
 
   public String addGate(String id, GateType type, String inA, String inB) {
+    String lockErr = checkUnlocked();
+    if (lockErr != null) return lockErr;
     if (gates.size() >= 16) {
       return "ERROR: Breadboard full (max 16 ICs).";
     }
@@ -91,6 +115,8 @@ public class RobotUnit {
   }
 
   public String removeGate(String id) {
+    String lockErr = checkUnlocked();
+    if (lockErr != null) return lockErr;
     if (gates.remove(id) == null) return (
       "ERROR: Gate " + id + " not found on " + name
     );
@@ -99,6 +125,8 @@ public class RobotUnit {
   }
 
   public String installChip(String chipName) {
+    String lockErr = checkUnlocked();
+    if (lockErr != null) return lockErr;
     if (installedChipNames.size() >= 4) {
       return "ERROR: Max 4 custom IC sockets per robot.";
     }
@@ -112,6 +140,8 @@ public class RobotUnit {
   }
 
   public String connect(String sourcePin, String targetPin) {
+    String lockErr = checkUnlocked();
+    if (lockErr != null) return lockErr;
     if (!LogicEngine.OUTPUT_PINS.contains(targetPin)) {
       return "ERROR: Invalid actuator pin: " + targetPin;
     }
@@ -183,6 +213,7 @@ public class RobotUnit {
             .put("inB", g.inB())
             .put("state", g.state())
             .put("prevA", g.prevInputA())
+            .put("wiringLocked", wiringLocked)
         )
       );
 
@@ -228,6 +259,7 @@ public class RobotUnit {
     r.battery = j.getInteger("battery", r.maxBattery);
     r.heldItem = j.getString("heldItem");
     r.remoteEnabled = j.getBoolean("remoteEnabled", true);
+    r.wiringLocked = j.getBoolean("wiringLocked", false);
 
     r.gates.clear();
     JsonArray gateArr = j.getJsonArray("gates", new JsonArray());

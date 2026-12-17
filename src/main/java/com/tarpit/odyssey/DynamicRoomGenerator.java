@@ -5,8 +5,8 @@ import java.util.*;
 
 public final class DynamicRoomGenerator {
 
-  public static final int ROOM_W = 24;
-  public static final int ROOM_H = 16;
+  public static final int ROOM_W = 48; // 24
+  public static final int ROOM_H = 48; // 16
 
   private record RoomBlueprintSpec(
     String id,
@@ -168,8 +168,8 @@ public final class DynamicRoomGenerator {
     RoomBlueprintSpec spec,
     long baseSeed
   ) {
-    final int W = ROOM_W; // 24
-    final int H = ROOM_H; // 16
+    final int W = ROOM_W;
+    final int H = ROOM_H;
     final int midX = W / 2; // 12 (uses 11 & 12)
     final int midY = H / 2; // 8  (uses 7 & 8)
 
@@ -290,7 +290,7 @@ public final class DynamicRoomGenerator {
     }
 
     throw new IllegalStateException(
-      "Failed to synthesize solvable 24x16 layout for " + spec.id()
+      "Failed to synthesize solvable layout for " + spec.id()
     );
   }
 

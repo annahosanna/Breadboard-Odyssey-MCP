@@ -104,7 +104,7 @@ public final class TarpitNarrator {
       }
       sb.append(
         String.format(
-          "  %-9s | Room: %-22s | Pos: (%d,%d) | Batt: %3d/%d | Cargo: %-16s | Remote: %-3s | HighSensors: %s\n",
+          "  %-9s | Room: %-22s | Pos: (%d,%d) | Batt: %3d/%d | Cargo: %-16s | Remote: %-3s | Breadboard: %-6s | HighSensors: %s\n",
           r.getName(),
           r.getRoomId(),
           r.getX(),
@@ -113,6 +113,7 @@ public final class TarpitNarrator {
           r.maxBattery,
           r.getHeldItem() == null ? "NONE" : r.getHeldItem(),
           r.isRemoteEnabled() ? "ON" : "OFF",
+          r.isWiringLocked() ? "LOCKED" : "OPEN",
           activeSensors.isEmpty() ? "NONE" : String.join(",", activeSensors)
         )
       );
@@ -152,23 +153,27 @@ public final class TarpitNarrator {
     }
 
     sb.append("\n--- BURNED CUSTOM 8-PIN IC LIBRARY ---\n");
-    world
-      .getChipLibrary()
-      .forEach((cName, pkg) ->
-        sb
-          .append("  IC [")
-          .append(cName)
-          .append("] Inputs=")
-          .append(pkg.inputAliases())
-          .append(" -> Outputs: ")
-          .append(cName)
-          .append(":OUT_1..OUT_")
-          .append(pkg.outputGateIds().size())
-          .append("\n")
-      );
+    world.getChipLibrary().forEach((cName, pkg) -> {
+      List<String> outPins = new ArrayList<>();
+      for (int i = 1; i <= pkg.outputGateIds().size(); i++) {
+        outPins.add(cName + ":OUT_" + i);
+      }
+      sb.append("  IC [")
+        .append(cName)
+        .append("] Inputs=")
+        .append(pkg.inputAliases())
+        .append(" -> Outputs: ")
+        .append(outPins)
+        .append("\n");
+    });
 
     sb.append("\n--- BREADBOARD WIRING FOR ACTIVE ROBOT [")
       .append(active.getName())
+      .append(
+        active.isWiringLocked()
+          ? " - LOCKED (FIELD MODE)"
+          : " - OPEN (WORKBENCH MODE)"
+      )
       .append("] ---\n");
     sb.append("  INSTALLED CUSTOM CHIPS: ")
       .append(active.getInstalledChipNames())
@@ -216,9 +221,9 @@ public final class TarpitNarrator {
 
       --- MULTI-ROOM ENGINEERING & ANTI-SENTRYIZE VERIFICATION ---
       Before issuing your next MCP tool call (or call get_field_manual for full specs), verify:
-      1. SENTRY EVASION: Confirm SENTRY_RADAR / MINE_SENSOR logic prevents capture (SENTRYIZE deportation to L1_HOLDING_CELL) or hazard resets.
-      2. MULTI-ROBOT COORDINATION: Use select_robot to view another robot's room/breadboard, or toggle remote power OFF on parked robots.
-      3. CUSTOM CHIPS & TERMINALS: Use burn_custom_chip to replicate reusable steering circuits and read_floppy_disk at ('I') terminals for puzzle clues.
+      1. FIELD MODE LOCK: Once run_simulation_ticks starts, active breadboards LOCK until the robot crosses into a new room or reset_robot is called.
+      2. SENTRY EVASION: Confirm SENTRY_RADAR / MINE_SENSOR logic prevents capture (SENTRYIZE deportation to L1_HOLDING_CELL) or hazard resets.
+      3. MULTI-ROBOT COORDINATION: Use select_robot to switch camera/workbench to another robot, or toggle_robot_remote(enabled=false) to park idle units.
       """
     );
 
