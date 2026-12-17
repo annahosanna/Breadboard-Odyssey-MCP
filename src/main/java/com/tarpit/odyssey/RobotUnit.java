@@ -31,7 +31,11 @@ public class RobotUnit {
     this.roomId = startRoom;
     this.x = startX;
     this.y = startY;
-    this.maxBattery = 500;
+    this.maxBattery =
+      ((((DynamicRoomGenerator.ROOM_W + DynamicRoomGenerator.ROOM_H) * 25) / 2 +
+        49) /
+        50) *
+      50;
     this.battery = this.maxBattery;
     loadFactoryWiring();
   }
