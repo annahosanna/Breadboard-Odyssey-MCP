@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_NAME="robot-odyssey-mcp"
+APP_NAME="breadboard-odyssey-mcp"
 BUILD_TOOL="${1:-maven}" # "maven" | "gradle" | "trace"
 
 if ! command -v native-image >/dev/null 2>&1; then
