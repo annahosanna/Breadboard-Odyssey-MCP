@@ -148,7 +148,7 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildFieldManualTool() {
     return asyncTool(
       "get_field_manual",
-      "Read the complete Robotropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, Sentryize rules, multi-robot navigation, and Field Mode breadboard locking.",
+      "Read the complete Robotropolis Field Manual for help covering all map symbols, logic gate truth tables, sensor/actuator pins, Sentryize rules, multi-robot navigation, and Field Mode breadboard locking.",
       """
       {
         "type": "object",
@@ -218,20 +218,30 @@ public final class OdysseyMcpServerFactory {
            ONE_SHOT : Emits a single-tick HIGH (1) pulse on the rising edge when inA transitions 0 -> 1
            CUSTOM IC: Burn up to 8 gates with burn_custom_chip (referencing IN_1..IN_4) and seat with install_custom_chip (exposes :OUT_1..OUT_4).
            REMOVAL  : Use remove_logic_gate(gate_id), remove_custom_chip(chip_name), disconnect_actuator(target_pin), or delete_custom_chip(chip_name).
-           5. SENTRYIZE & HAZARD RULES:
+
+        5. SENTRYIZE & HAZARD RULES:
            - Entering within 1 tile (Chebyshev distance <= 1) of an active Sentry ('!') triggers SENTRYIZE: held cargo is confiscated back to its pedestal and the robot is deported to L1_HOLDING_CELL.
            - Stepping on an active Laser ('L' on even ticks), High-Voltage ('V'), or Mine ('M') drains battery to 0 and resets the robot's breadboard to factory defaults.
            - Use reset_robot to perform an emergency factory reset (full battery, default wiring) and return the robot to its current room's entry vestibule if it stalls or gets wedged.
-           6. MULTI-ROBOT FLEET & ROOM NAVIGATION:
+
+        6. MULTI-ROBOT FLEET & ROOM NAVIGATION:
            - Each robot (SPARKY, CHECKERS, SCANNER, and rescued STREETBOT) operates independently with its own breadboard, battery, cargo slot, and room position.
            - Crossing a room exit (=, E, W) moves ONLY that individual robot into the adjacent room; other robots stay in their current rooms until navigated separately.
            - The room schematic map, local items/Sentries, wiring diagram, and live sensor bus always follow whichever robot is currently selected via select_robot.
            - All robots across all rooms execute simultaneously on every call to run_simulation_ticks unless parked with toggle_robot_remote(enabled=false).
-           7. WORKBENCH VS. FIELD MODE (BREADBOARD LOCKING):
+
+        7. WORKBENCH VS. FIELD MODE (BREADBOARD LOCKING):
            - A robot's breadboard starts OPEN (Workbench Mode) upon spawning, entering a new room, or calling reset_robot.
            - Once run_simulation_ticks executes with a robot's remote power ON, its breadboard LOCKS (Field Mode)—no mid-room rewiring or course-correction micromanagement is allowed!
            - Design autonomous sensor-driven circuits (using BUMP_N/S/E/W, FLIPFLOP, and SENTRY_RADAR) before deploying, or call reset_robot to restart the current room.
-           """
+
+        8. STATE TOKEN MAINTENANCE
+           - DO NOT instantiate the same multi-gate sub-circuit (such as an SR latch, half-adder, multiplexer, or clock divider) more than twice. Whenever a pattern repeats 2+ times, extract it into a reusable IC/chip.
+           - Treat top-level breadboards as interconnects for ICs. Keep primitive gates (AND, OR, NOT, XOR) inside encapsulated chip definitions rather than sprawling across the main board.
+           - Each primitive gate consumes state budget and increases simulation latency. Consolidate repeated logic into single IC nodes to stay within gate limits.
+           - DO NOT delete newly placed gates or chips while you are actively wiring a sub-circuit. Unconnected nodes are expected during construction.
+           - Remove gates or chips which are not in use by any robot, and which have been explicitly abandoned.
+        """
     );
   }
 
