@@ -237,7 +237,6 @@ public final class OdysseyMcpServerFactory {
 
         8. STATE TOKEN MAINTENANCE
            - DO NOT instantiate the same multi-gate sub-circuit (such as an SR latch, half-adder, multiplexer, or clock divider) more than twice. Whenever a pattern repeats 2+ times, extract it into a reusable IC/chip.
-           - Treat top-level breadboards as interconnects for ICs. Keep primitive gates (AND, OR, NOT, XOR) inside encapsulated chip definitions rather than sprawling across the main board.
            - Each primitive gate consumes state budget and increases simulation latency. Consolidate repeated logic into single IC nodes to stay within gate limits.
            - DO NOT delete newly placed gates or chips while you are actively wiring a sub-circuit. Unconnected nodes are expected during construction.
            - Remove gates or chips which are not in use by any robot, and which have been explicitly abandoned.
