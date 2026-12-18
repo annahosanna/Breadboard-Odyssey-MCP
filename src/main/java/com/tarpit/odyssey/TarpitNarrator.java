@@ -110,7 +110,7 @@ public final class TarpitNarrator {
           r.getX(),
           r.getY(),
           r.getBattery(),
-          r.maxBattery,
+          RobotUnit.MAX_BATTERY,
           r.getHeldItem() == null ? "NONE" : r.getHeldItem(),
           r.isRemoteEnabled() ? "ON" : "OFF",
           r.isWiringLocked() ? "LOCKED" : "OPEN",
@@ -138,7 +138,7 @@ public final class TarpitNarrator {
       }
     }
     String roomPrefix = currentRoom.getId() + ":";
-    for (var entry : world.getWorldItems().entrySet()) {
+    for (Map.Entry<String, String> entry : world.getWorldItems().entrySet()) {
       if (entry.getKey().startsWith(roomPrefix)) {
         foundLocalEntity = true;
         sb.append("  ITEM ")
@@ -192,16 +192,13 @@ public final class TarpitNarrator {
           )
         )
       );
-    active
-      .getWires()
-      .forEach(w ->
-        sb
-          .append("  WIRE: ")
-          .append(w.sourcePin())
-          .append(" -> ")
-          .append(w.targetPin())
-          .append("\n")
-      );
+    for (LogicEngine.Wire w : active.getWires()) {
+      sb.append("  WIRE: ")
+        .append(w.sourcePin())
+        .append(" -> ")
+        .append(w.targetPin())
+        .append("\n");
+    }
 
     sb.append("\n--- POST-STEP LIVE SENSOR & ACTUATOR BUS [")
       .append(active.getName())
@@ -246,6 +243,7 @@ public final class TarpitNarrator {
       '*',
       "Collectible Item / Key / Crystal (triggers KEY_SENSOR or CRYSTAL_SENSOR; hold GRABBER=1 to pick up)"
     );
+    glossary.put('=', "North / South Room Exit Portal");
     glossary.put('E', "East Room Exit Portal");
     if ("L5_PINTO_GARAGE".equals(roomId)) {
       glossary.put(
@@ -255,7 +253,6 @@ public final class TarpitNarrator {
     } else {
       glossary.put('W', "West Room Exit Portal");
     }
-    glossary.put('=', "North / South Room Exit Portal");
     glossary.put(
       'A',
       "Ampire Neutralization Pedestal (drop BLACK_CRYSTAL here)"
@@ -264,7 +261,10 @@ public final class TarpitNarrator {
       'O',
       "Subway Turnstile Slot (drop SUBWAY_TOKEN here to open North exit for 8 ticks)"
     );
-    glossary.put('R', "Crystal Recharging Station (recharges battery)");
+    glossary.put(
+      'R',
+      "Crystal Recharging Station (restores battery to MAX_BATTERY)"
+    );
     glossary.put(
       'I',
       "Floppy Disk Terminal (call read_floppy_disk when standing on or adjacent)"
@@ -319,7 +319,7 @@ public final class TarpitNarrator {
     glossary.put('4', "MCC Quadrant Switch #4");
 
     StringBuilder sb = new StringBuilder("--- VISIBLE MAP SYMBOL KEY ---\n");
-    for (var entry : glossary.entrySet()) {
+    for (Map.Entry<Character, String> entry : glossary.entrySet()) {
       if (renderedMap.indexOf(entry.getKey()) >= 0) {
         sb.append("  '")
           .append(entry.getKey())

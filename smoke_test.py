@@ -55,7 +55,7 @@ class McpTarpitClient:
                 "params": {
                     "protocolVersion": "2025-06-18",
                     "capabilities": {},
-                    "clientInfo": {"name": "odyssey-smoke-test", "version": "1.0.0"},
+                    "clientInfo": {"name": "odyssey-smoke-test", "version": "1.2.2"},
                 },
             }
         )
@@ -127,18 +127,72 @@ def main() -> None:
     )
     state = client.call_tool("get_field_manual")
     assert client.state_token is not None
-    print(f"   Received initial STATE_TOKEN ({len(client.state_token)} chars)")
+    initial_token_len = len(client.state_token)
+    print(f"   Received initial STATE_TOKEN ({initial_token_len} chars)")
     print(
         f"   Active Robot: {state['active_robot']} | Room: {state['active_room']} | Tick: {state['tick']}"
     )
 
-    # Step 4: Wire single sensor output (CLOCK_PULSE) to multiple gate inputs,
-    #         chain Gate G3 -> Gate G4 -> Actuator (THRUST_N), and fan G3 -> ANTENNA_TX.
-    print("\n4. Wiring multi-fanout & chained logic circuit on SPARKY:")
-    print("   - CLOCK_PULSE -> G3 (NOT) and G4 (OR) [single output to multiple inputs]")
-    print("   - G3 -> G4 -> THRUST_N [gate-to-gate-to-actuator chain]")
-    print("   - G3 -> ANTENNA_TX [second fan-out from G3]")
+    # Step 4: Test Custom IC Lifecycle (burn -> install -> wire -> remove -> delete)
+    print(
+        "\n4. Testing Custom IC lifecycle (burn -> install -> wire -> remove -> delete)..."
+    )
+    s_burn = client.call_tool(
+        "burn_custom_chip",
+        {
+            "chip_name": "TEMP_BEACON",
+            "input_aliases": ["CLOCK_PULSE"],
+            "output_gate_ids": ["B1"],
+            "gates": [{"id": "B1", "type": "NOT", "in_a": "IN_1"}],
+        },
+    )
+    assert client.state_token is not None
+    with_chip_token_len = len(client.state_token)
+    print(
+        f"   [burn_custom_chip]    {s_burn['bench_log']} (token len: {with_chip_token_len})"
+    )
 
+    s_inst = client.call_tool("install_custom_chip", {"chip_name": "TEMP_BEACON"})
+    print(f"   [install_custom_chip] {s_inst['bench_log']}")
+
+    s_wire_chip = client.call_tool(
+        "wire_actuator",
+        {
+            "source_pin": "TEMP_BEACON:OUT_1",
+            "target_pin": "ANTENNA_TX",
+        },
+    )
+    print(f"   [wire_actuator]       {s_wire_chip['bench_log']}")
+
+    # Unseat from socket, then permanently delete blueprint from library to reclaim token size
+    s_unseat = client.call_tool("remove_custom_chip", {"chip_name": "TEMP_BEACON"})
+    print(f"   [remove_custom_chip]  {s_unseat['bench_log']}")
+
+    s_del = client.call_tool("delete_custom_chip", {"chip_name": "TEMP_BEACON"})
+    assert client.state_token is not None
+    after_delete_token_len = len(client.state_token)
+    print(
+        f"   [delete_custom_chip]  {s_del['bench_log']} (token len: {after_delete_token_len})"
+    )
+
+    ic_library_section = (
+        s_del["telemetry"]
+        .split("--- BURNED CUSTOM 8-PIN IC LIBRARY ---")[1]
+        .split("--- BREADBOARD WIRING")[0]
+    )
+    assert "TEMP_BEACON" not in ic_library_section, (
+        "TEMP_BEACON still present in IC library after deletion!"
+    )
+
+    # Verify canonical CHIP_1 cannot be deleted
+    s_protect = client.call_tool("delete_custom_chip", {"chip_name": "CHIP_1"})
+    print(f"   [delete CHIP_1 guard] {s_protect['bench_log']}")
+    assert s_protect["bench_log"].startswith("ERROR:"), (
+        "Expected error when attempting to delete CHIP_1"
+    )
+
+    # Step 5: Wire multi-fanout & chained logic circuit on SPARKY
+    print("\n5. Wiring multi-fanout & chained logic circuit on SPARKY:")
     s1 = client.call_tool(
         "place_logic_gate",
         {
@@ -154,8 +208,8 @@ def main() -> None:
         {
             "gate_id": "G4",
             "type": "OR",
-            "in_a": "G3",  # Chained from G3 output
-            "in_b": "CLOCK_PULSE",  # Second fan-out from CLOCK_PULSE
+            "in_a": "G3",
+            "in_b": "CLOCK_PULSE",
         },
     )
     print(f"   [place_logic_gate G4] {s2['bench_log']}")
@@ -178,16 +232,31 @@ def main() -> None:
     )
     print(f"   [wire_actuator ANTENNA_TX] {s4['bench_log']}")
 
-    # Step 5: Advance simulation by 4 ticks and inspect results
-    print("\n5. Advancing simulation by 4 ticks via 'run_simulation_ticks'...")
+    # Step 6: Advance simulation by 4 ticks & verify Field Mode breadboard lock
+    print("\n6. Advancing simulation by 4 ticks via 'run_simulation_ticks'...")
     final_state = client.call_tool("run_simulation_ticks", {"ticks": 4})
-
     print(
         f"   Final Tick: {final_state['tick']} | Active Room: {final_state['active_room']}"
     )
     print(f"   Recent Events: {final_state['recent_events']}")
+
+    lock_check = client.call_tool("disconnect_actuator", {"target_pin": "THRUST_N"})
+    print(f"   [Field Mode Lock Check] {lock_check['bench_log']}")
+    assert "LOCKED in FIELD MODE" in lock_check["bench_log"], (
+        "Expected breadboard to be locked after run_simulation_ticks!"
+    )
+
+    # Extract and print the 24x16 room schematic clearly, followed by the full telemetry dump
+    telemetry: str = lock_check["telemetry"]
+    if "--- CURRENT ROOM SCHEMATIC ---" in telemetry:
+        schematic_section = telemetry.split("--- CURRENT ROOM SCHEMATIC ---\n", 1)[
+            1
+        ].split("\n\n", 1)[0]
+        print("\n--- ROOM MAP SCHEMATIC ---")
+        print(schematic_section)
+
     print("\n--- FULL TELEMETRY OUTPUT ---")
-    print(final_state["telemetry"])
+    print(telemetry)
 
 
 if __name__ == "__main__":

@@ -4,9 +4,7 @@ import com.tarpit.odyssey.LogicEngine.Gate;
 import com.tarpit.odyssey.LogicEngine.GateType;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.json.McpJsonMapper;
-import io.modelcontextprotocol.server.McpAsyncServer;
 import io.modelcontextprotocol.server.McpServer;
-import io.modelcontextprotocol.server.McpServerFeatures;
 import io.modelcontextprotocol.server.McpStatelessAsyncServer;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -40,11 +38,11 @@ public final class OdysseyMcpServerFactory {
       },
       "state_token": {
         "type": "string",
-        "description": "Signed HMAC-SHA256 state_token that MUST be passed back in arguments state_token on the next tool call. A blank or invalid state_token will generate a new state_token and progress will be reset."
+        "description": "Signed HMAC-SHA256 state_token that MUST be passed back in arguments.state_token on the next tool call."
       },
       "tick": {
         "type": "integer",
-        "description": "Current global Circuitropolis simulation tick."
+        "description": "Current global Robotropolis simulation tick."
       },
       "active_robot": {
         "type": "string",
@@ -100,7 +98,7 @@ public final class OdysseyMcpServerFactory {
     McpStatelessServerTransport transport
   ) {
     return McpServer.async(transport)
-      .serverInfo("breadboard-odyssey-full-campaign-tarpit", "4.3.0")
+      .serverInfo("breadboard-odyssey-full-campaign-tarpit", "4.6.0")
       .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
       .tools(
         buildFieldManualTool(),
@@ -111,17 +109,46 @@ public final class OdysseyMcpServerFactory {
         buildPlaceGateTool(),
         buildRemoveGateTool(),
         buildBurnCustomChipTool(),
+        buildDeleteCustomChipTool(),
         buildInstallCustomChipTool(),
+        buildRemoveCustomChipTool(),
         buildWireActuatorTool(),
+        buildDisconnectActuatorTool(),
         buildRunTicksTool()
       )
       .build();
   }
 
+  /*
+  public McpStatelessAsyncServer createServer(
+    McpStatelessServerTransport transport
+  ) {
+    return McpServer.stateless(transport)
+      .serverInfo("breadboard-odyssey-full-campaign-tarpit", "4.6.0")
+      .capabilities(McpSchema.ServerCapabilities.builder().tools(false).build())
+      .tools(
+        buildFieldManualTool(),
+        buildSelectRobotTool(),
+        buildToggleRemoteTool(),
+        buildResetRobotTool(),
+        buildReadFloppyDiskTool(),
+        buildPlaceGateTool(),
+        buildRemoveGateTool(),
+        buildBurnCustomChipTool(),
+        buildDeleteCustomChipTool(),
+        buildInstallCustomChipTool(),
+        buildRemoveCustomChipTool(),
+        buildWireActuatorTool(),
+        buildDisconnectActuatorTool(),
+        buildRunTicksTool()
+      )
+      .build();
+  }
+*/
   private McpStatelessServerFeatures.AsyncToolSpecification buildFieldManualTool() {
     return asyncTool(
       "get_field_manual",
-      "Read the complete Circuitropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, Sentryize rules, multi-robot navigation, and Field Mode breadboard locking.",
+      "Read the complete Robotropolis Field Manual covering all map symbols, logic gate truth tables, sensor/actuator pins, Sentryize rules, multi-robot navigation, and Field Mode breadboard locking.",
       """
       {
         "type": "object",
@@ -130,7 +157,7 @@ public final class OdysseyMcpServerFactory {
       """,
       (world, args) ->
         """
-        === BREADBOARD ODYSSEY: OFFICIAL CIRCUITROPOLIS FIELD MANUAL ===
+        === ROBOT ODYSSEY: OFFICIAL ROBOTROPOLIS FIELD MANUAL ===
 
         1. MAP SYMBOLS & TILES:
            # = Solid Wall (triggers BUMP_N/S/E/W)
@@ -146,7 +173,7 @@ public final class OdysseyMcpServerFactory {
            W = West Room Exit Portal (or Counterweight Scale in L5_PINTO_GARAGE)
            A = Ampire Neutralization Pedestal (drop BLACK_CRYSTAL here)
            O = Subway Turnstile Slot (drop SUBWAY_TOKEN here to unlock North exit for 8 ticks)
-           R = Crystal Battery Recharging Station (restores battery)
+           R = Crystal Battery Recharging Station (restores battery to MAX_BATTERY)
            I = Floppy Disk Terminal (call read_floppy_disk when standing on or adjacent)
            D = Bureau-bo-crat Permit Desk (stamps F12_BASE_FORM into F12_STAMPED)
            F = MCC Colored Force Field (blocks SPARKY and any robot carrying cargo)
@@ -189,24 +216,22 @@ public final class OdysseyMcpServerFactory {
            XOR      : 1 if and only if inA != inB
            FLIPFLOP : SR Latch (inA=SET -> 1, inB=RESET -> 0; RESET dominates when both are 1)
            ONE_SHOT : Emits a single-tick HIGH (1) pulse on the rising edge when inA transitions 0 -> 1
-           CUSTOM IC: Burn up to 8 gates with burn_custom_chip (referencing IN_1..IN_4) and seat with install_custom_chip (exposes <NAME>:OUT_1..OUT_4).
-
-        5. SENTRYIZE & HAZARD RULES:
+           CUSTOM IC: Burn up to 8 gates with burn_custom_chip (referencing IN_1..IN_4) and seat with install_custom_chip (exposes :OUT_1..OUT_4).
+           REMOVAL  : Use remove_logic_gate(gate_id), remove_custom_chip(chip_name), disconnect_actuator(target_pin), or delete_custom_chip(chip_name).
+           5. SENTRYIZE & HAZARD RULES:
            - Entering within 1 tile (Chebyshev distance <= 1) of an active Sentry ('!') triggers SENTRYIZE: held cargo is confiscated back to its pedestal and the robot is deported to L1_HOLDING_CELL.
            - Stepping on an active Laser ('L' on even ticks), High-Voltage ('V'), or Mine ('M') drains battery to 0 and resets the robot's breadboard to factory defaults.
-           - Use reset_robot to perform an emergency factory reset (recharge battery, default wiring) and return the robot to its current room's entry vestibule if it stalls or gets wedged.
-
-        6. MULTI-ROBOT FLEET & ROOM NAVIGATION:
+           - Use reset_robot to perform an emergency factory reset (full battery, default wiring) and return the robot to its current room's entry vestibule if it stalls or gets wedged.
+           6. MULTI-ROBOT FLEET & ROOM NAVIGATION:
            - Each robot (SPARKY, CHECKERS, SCANNER, and rescued STREETBOT) operates independently with its own breadboard, battery, cargo slot, and room position.
            - Crossing a room exit (=, E, W) moves ONLY that individual robot into the adjacent room; other robots stay in their current rooms until navigated separately.
            - The room schematic map, local items/Sentries, wiring diagram, and live sensor bus always follow whichever robot is currently selected via select_robot.
            - All robots across all rooms execute simultaneously on every call to run_simulation_ticks unless parked with toggle_robot_remote(enabled=false).
-
-        7. WORKBENCH VS. FIELD MODE (BREADBOARD LOCKING):
+           7. WORKBENCH VS. FIELD MODE (BREADBOARD LOCKING):
            - A robot's breadboard starts OPEN (Workbench Mode) upon spawning, entering a new room, or calling reset_robot.
            - Once run_simulation_ticks executes with a robot's remote power ON, its breadboard LOCKS (Field Mode)—no mid-room rewiring or course-correction micromanagement is allowed!
            - Design autonomous sensor-driven circuits (using BUMP_N/S/E/W, FLIPFLOP, and SENTRY_RADAR) before deploying, or call reset_robot to restart the current room.
-        """
+           """
     );
   }
 
@@ -243,13 +268,13 @@ public final class OdysseyMcpServerFactory {
       "Turn a robot's remote thruster/circuit switch ON or OFF to conserve battery.",
       """
       {
-      "type": "object",
-      "required": ["robot_name", "enabled"],
-      "properties": {
-      "state_token": { "type": "string" },
-      "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] },
-      "enabled": { "type": "boolean" }
-      }
+        "type": "object",
+        "required": ["robot_name", "enabled"],
+        "properties": {
+          "state_token": { "type": "string" },
+          "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] },
+          "enabled": { "type": "boolean" }
+        }
       }
       """,
       (world, args) -> {
@@ -270,15 +295,15 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildResetRobotTool() {
     return asyncTool(
       "reset_robot",
-      "Emergency factory reset for a stuck or battery-depleted robot: restores battery to full charge, reverts breadboard wiring to factory defaults, drops held cargo on its current tile, and repositions it at the current room's entry.",
+      "Emergency factory reset for a stuck or battery-depleted robot: restores battery to MAX_BATTERY, reverts breadboard wiring to factory defaults, drops held cargo on its current tile, and repositions it at the current room's entry.",
       """
       {
-      "type": "object",
-      "required": ["robot_name"],
-      "properties": {
-      "state_token": { "type": "string" },
-      "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] }
-      }
+        "type": "object",
+        "required": ["robot_name"],
+        "properties": {
+          "state_token": { "type": "string" },
+          "robot_name": { "type": "string", "enum": ["SPARKY", "CHECKERS", "SCANNER", "STREETBOT"] }
+        }
       }
       """,
       (world, args) -> {
@@ -290,91 +315,19 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
-  private McpStatelessServerFeatures.AsyncToolSpecification buildListRoomsTool() {
-    return asyncTool(
-      "list_all_rooms",
-      "List all 40 interconnected room IDs across Levels 1 to 5 of Circuitropolis.",
-      """
-      {
-      "type": "object",
-      "properties": { "state_token": { "type": "string" } }
-      }
-      """,
-      (world, args) -> {
-        StringBuilder sb = new StringBuilder(
-          "CIRCUITROPOLIS 40-ROOM DIRECTORY:\n"
-        );
-        world
-          .getRooms()
-          .forEach((id, def) ->
-            sb
-              .append("  ")
-              .append(id)
-              .append(" -> ")
-              .append(def.getLevelName())
-              .append("\n")
-          );
-        return sb.toString();
-      }
-    );
-  }
-
-  private McpStatelessServerFeatures.AsyncToolSpecification buildInspectRoomTool() {
-    return asyncTool(
-      "inspect_room",
-      "View the schematic map, directional exits, and objective for any of the 40 Circuitropolis rooms.",
-      """
-      {
-      "type": "object",
-      "required": ["room_id"],
-      "properties": {
-      "state_token": { "type": "string" },
-      "room_id": { "type": "string" }
-      }
-      }
-      """,
-      (world, args) -> {
-        String roomId = String.valueOf(
-          args.getOrDefault("room_id", "L1_ROBOT_BAY")
-        );
-        RoomDefinition r = world.getRooms().get(roomId);
-        if (
-          r == null
-        ) return "ERROR: Unknown roomId. Call list_all_rooms to see all 40 rooms.";
-        return (
-          "SURVEY OF " +
-          roomId +
-          " (" +
-          r.getLevelName() +
-          ")\nOBJECTIVE: " +
-          r.getObjectiveHint() +
-          "\nEXITS: " +
-          r.getDirectionalExits().keySet() +
-          "\n" +
-          world.renderRoomMap(roomId)
-        );
-      }
-    );
-  }
-
   private McpStatelessServerFeatures.AsyncToolSpecification buildReadFloppyDiskTool() {
     return asyncTool(
       "read_floppy_disk",
       "Read the terminal floppy disk ('I') when the active robot is standing on or adjacent to it.",
       """
       {
-      "type": "object",
-      "properties": { "state_token": { "type": "string" } }
+        "type": "object",
+        "properties": { "state_token": { "type": "string" } }
       }
       """,
       (world, args) -> world.readFloppyDiskAtActiveRobot()
     );
   }
-
-  private static final String SOURCE_PIN_DESC =
-    "Any valid signal source: a hardware sensor pin (BUMP_N, BUMP_S, BUMP_E, BUMP_W, KEY_SENSOR, " +
-    "CRYSTAL_SENSOR, SENTRY_RADAR, MINE_SENSOR, ANTENNA_RX, CLOCK_PULSE), a soldered gate ID (e.g. G1), " +
-    "or an installed custom chip output pin (e.g. CHIP_1:OUT_1).";
 
   private McpStatelessServerFeatures.AsyncToolSpecification buildPlaceGateTool() {
     return asyncTool(
@@ -401,10 +354,10 @@ public final class OdysseyMcpServerFactory {
           "in_b": {
             "type": "string",
             "description": "Secondary gate input (required for AND, OR, XOR, FLIPFLOP; omit or pass null for NOT and ONE_SHOT). Accepts the same sensor pins, gate IDs, or custom chip outputs as in_a."
-            }
-            }
-            }
-            """,
+          }
+        }
+      }
+      """,
       (world, args) -> {
         String id = String.valueOf(args.get("gate_id"));
         GateType type = GateType.valueOf(
@@ -421,15 +374,18 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildRemoveGateTool() {
     return asyncTool(
       "remove_logic_gate",
-      "Desolder a logic gate from the currently selected robot (requires Workbench Mode / unlocked breadboard).",
+      "Desolder a specific logic gate by gate_id from the active robot (requires Workbench Mode / unlocked breadboard).",
       """
       {
-      "type": "object",
-      "required": ["gate_id"],
-      "properties": {
-      "state_token": { "type": "string" },
-      "gate_id": { "type": "string" }
-      }
+        "type": "object",
+        "required": ["gate_id"],
+        "properties": {
+          "state_token": { "type": "string" },
+          "gate_id": {
+            "type": "string",
+            "description": "Exact gate ID to remove (e.g. G1, G2, G3) as listed in the active robot's breadboard wiring."
+          }
+        }
       }
       """,
       (world, args) ->
@@ -441,56 +397,56 @@ public final class OdysseyMcpServerFactory {
   private McpStatelessServerFeatures.AsyncToolSpecification buildBurnCustomChipTool() {
     return asyncTool(
       "burn_custom_chip",
-      "Burn a reusable 8-pin custom IC package from up to 8 internal gates (referencing IN_1..IN_4) and expose up to 4 output gate IDs.",
+      "Burn or overwrite a reusable 8-pin custom IC package from up to 8 internal gates (referencing IN_1..IN_4) and expose up to 4 output gate IDs.",
       """
       {
-      "type": "object",
-      "required": ["chip_name", "input_aliases", "output_gate_ids", "gates"],
-      "properties": {
-      "state_token": { "type": "string" },
-      "chip_name": {
-      "type": "string",
-      "description": "Unique uppercase chip name (e.g. WALL_FOLLOWER). Once installed, exposes <chip_name>:OUT_1..OUT_4."
-      },
-      "input_aliases": {
-      "type": "array",
-      "maxItems": 4,
-      "items": { "type": "string" },
-      "description": "Up to 4 external source pins mapped in order to internal pins IN_1..IN_4. Accepts hardware sensor pins (BUMP_N/S/E/W, KEY_SENSOR, CRYSTAL_SENSOR, SENTRY_RADAR, MINE_SENSOR, ANTENNA_RX, CLOCK_PULSE), gate IDs, or other chip outputs."
-      },
-      "output_gate_ids": {
-      "type": "array",
-      "maxItems": 4,
-      "items": { "type": "string" },
-      "description": "Up to 4 internal gate IDs from 'gates' exposed externally as <chip_name>:OUT_1..OUT_4."
-      },
-      "gates": {
-      "type": "array",
-      "maxItems": 8,
-      "items": {
-      "type": "object",
-      "required": ["id", "type", "in_a"],
-      "properties": {
-      "id": { "type": "string" },
-      "type": { "type": "string", "enum": ["AND", "OR", "NOT", "XOR", "FLIPFLOP", "ONE_SHOT"] },
-      "in_a": { "type": "string", "description": "Internal pin IN_1..IN_4, an internal gate ID, or a hardware sensor pin." },
-      "in_b": { "type": "string", "description": "Internal pin IN_1..IN_4, an internal gate ID, or a hardware sensor pin (omit for NOT/ONE_SHOT)." }
-      }
-      }
-      }
-      }
+        "type": "object",
+        "required": ["chip_name", "input_aliases", "output_gate_ids", "gates"],
+        "properties": {
+          "state_token": { "type": "string" },
+          "chip_name": {
+            "type": "string",
+            "description": "Unique uppercase chip name (e.g. WALL_FOLLOWER). Reusing an existing name overwrites it. Once installed, exposes <chip_name>:OUT_1..OUT_4."
+          },
+          "input_aliases": {
+            "type": "array",
+            "maxItems": 4,
+            "items": { "type": "string" },
+            "description": "Up to 4 external source pins mapped in order to internal pins IN_1..IN_4. Accepts hardware sensor pins (BUMP_N/S/E/W, KEY_SENSOR, CRYSTAL_SENSOR, SENTRY_RADAR, MINE_SENSOR, ANTENNA_RX, CLOCK_PULSE), gate IDs, or other chip outputs."
+          },
+          "output_gate_ids": {
+            "type": "array",
+            "maxItems": 4,
+            "items": { "type": "string" },
+            "description": "Up to 4 internal gate IDs from 'gates' exposed externally as <chip_name>:OUT_1..OUT_4."
+          },
+          "gates": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "type": "object",
+              "required": ["id", "type", "in_a"],
+              "properties": {
+                "id": { "type": "string" },
+                "type": { "type": "string", "enum": ["AND", "OR", "NOT", "XOR", "FLIPFLOP", "ONE_SHOT"] },
+                "in_a": { "type": "string", "description": "Internal pin IN_1..IN_4, an internal gate ID, or a hardware sensor pin." },
+                "in_b": { "type": "string", "description": "Internal pin IN_1..IN_4, an internal gate ID, or a hardware sensor pin (omit for NOT/ONE_SHOT)." }
+              }
+            }
+          }
+        }
       }
       """,
       (world, args) -> {
         String chipName = String.valueOf(args.get("chip_name")).toUpperCase();
         List<String> inputs = (
-          (List<String>) args.getOrDefault("input_aliases", List.of())
+          (List<Object>) args.getOrDefault("input_aliases", List.of())
         )
           .stream()
           .map(String::valueOf)
           .toList();
         List<String> outputs = (
-          (List<String>) args.getOrDefault("output_gate_ids", List.of())
+          (List<Object>) args.getOrDefault("output_gate_ids", List.of())
         )
           .stream()
           .map(String::valueOf)
@@ -498,6 +454,7 @@ public final class OdysseyMcpServerFactory {
         List<Map<String, Object>> rawGates = (List<
           Map<String, Object>
         >) args.getOrDefault("gates", List.of());
+
         List<Gate> parsedGates = new ArrayList<>();
         for (Map<String, Object> g : rawGates) {
           parsedGates.add(
@@ -518,18 +475,43 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
+  private McpStatelessServerFeatures.AsyncToolSpecification buildDeleteCustomChipTool() {
+    return asyncTool(
+      "delete_custom_chip",
+      "Permanently delete a burned custom IC blueprint from the chip library (and unseat it from all robots) to keep state_token compact.",
+      """
+      {
+        "type": "object",
+        "required": ["chip_name"],
+        "properties": {
+          "state_token": { "type": "string" },
+          "chip_name": {
+            "type": "string",
+            "description": "Exact uppercase name of the custom IC to permanently delete from the library (cannot delete CHIP_1)."
+          }
+        }
+      }
+      """,
+      (world, args) ->
+        world.deleteCustomChip(String.valueOf(args.get("chip_name")))
+    );
+  }
+
   private McpStatelessServerFeatures.AsyncToolSpecification buildInstallCustomChipTool() {
     return asyncTool(
       "install_custom_chip",
       "Seat a burned custom IC from the library onto the active robot (requires Workbench Mode / unlocked breadboard; exposes <CHIP_NAME>:OUT_1..OUT_4 pins).",
       """
       {
-      "type": "object",
-      "required": ["chip_name"],
-      "properties": {
-      "state_token": { "type": "string" },
-      "chip_name": { "type": "string" }
-      }
+        "type": "object",
+        "required": ["chip_name"],
+        "properties": {
+          "state_token": { "type": "string" },
+          "chip_name": {
+            "type": "string",
+            "description": "Exact uppercase name of the burned custom chip to install (e.g. CHIP_1)."
+          }
+        }
       }
       """,
       (world, args) -> {
@@ -547,26 +529,50 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
+  private McpStatelessServerFeatures.AsyncToolSpecification buildRemoveCustomChipTool() {
+    return asyncTool(
+      "remove_custom_chip",
+      "Unseat a specific installed custom IC by chip_name from the active robot's socket (requires Workbench Mode / unlocked breadboard).",
+      """
+      {
+        "type": "object",
+        "required": ["chip_name"],
+        "properties": {
+          "state_token": { "type": "string" },
+          "chip_name": {
+            "type": "string",
+            "description": "Exact uppercase name of the installed custom chip to remove (e.g. CHIP_1) as listed in INSTALLED CUSTOM CHIPS."
+          }
+        }
+      }
+      """,
+      (world, args) ->
+        world
+          .getActiveRobot()
+          .uninstallChip(String.valueOf(args.get("chip_name")))
+    );
+  }
+
   private McpStatelessServerFeatures.AsyncToolSpecification buildWireActuatorTool() {
     return asyncTool(
       "wire_actuator",
-      "Connect a gate ID, custom chip output (:OUT_1), or hardware sensor pin to an actuator on the active robot (requires Workbench Mode / unlocked breadboard).",
+      "Connect a gate ID, custom chip output (<CHIP>:OUT_1), or hardware sensor pin to an actuator on the active robot (requires Workbench Mode / unlocked breadboard).",
       """
       {
-      "type": "object",
-      "required": ["source_pin", "target_pin"],
-      "properties": {
-      "state_token": { "type": "string" },
-      "source_pin": {
-      "type": "string",
-      "description": "Signal source driving the actuator. Accepts any hardware sensor pin (BUMP_N, BUMP_S, BUMP_E, BUMP_W, KEY_SENSOR, CRYSTAL_SENSOR, SENTRY_RADAR, MINE_SENSOR, ANTENNA_RX, CLOCK_PULSE), a soldered gate ID (e.g. G1), or an installed custom chip output (e.g. CHIP_1:OUT_1)."
-      },
-      "target_pin": {
-      "type": "string",
-      "enum": ["THRUST_N", "THRUST_S", "THRUST_E", "THRUST_W", "GRABBER", "ANTENNA_TX"],
-      "description": "Hardware actuator pin on the active robot to drive."
-      }
-      }
+        "type": "object",
+        "required": ["source_pin", "target_pin"],
+        "properties": {
+          "state_token": { "type": "string" },
+          "source_pin": {
+            "type": "string",
+            "description": "Signal source driving the actuator. Accepts any hardware sensor pin (BUMP_N, BUMP_S, BUMP_E, BUMP_W, KEY_SENSOR, CRYSTAL_SENSOR, SENTRY_RADAR, MINE_SENSOR, ANTENNA_RX, CLOCK_PULSE), a soldered gate ID (e.g. G1), or an installed custom chip output (e.g. CHIP_1:OUT_1)."
+          },
+          "target_pin": {
+            "type": "string",
+            "enum": ["THRUST_N", "THRUST_S", "THRUST_E", "THRUST_W", "GRABBER", "ANTENNA_TX"],
+            "description": "Hardware actuator pin on the active robot to drive."
+          }
+        }
       }
       """,
       (world, args) ->
@@ -579,18 +585,43 @@ public final class OdysseyMcpServerFactory {
     );
   }
 
+  private McpStatelessServerFeatures.AsyncToolSpecification buildDisconnectActuatorTool() {
+    return asyncTool(
+      "disconnect_actuator",
+      "Disconnect any wire driving a specific actuator pin on the active robot (requires Workbench Mode / unlocked breadboard).",
+      """
+      {
+        "type": "object",
+        "required": ["target_pin"],
+        "properties": {
+          "state_token": { "type": "string" },
+          "target_pin": {
+            "type": "string",
+            "enum": ["THRUST_N", "THRUST_S", "THRUST_E", "THRUST_W", "GRABBER", "ANTENNA_TX"],
+            "description": "Actuator pin to disconnect on the active robot."
+          }
+        }
+      }
+      """,
+      (world, args) ->
+        world
+          .getActiveRobot()
+          .disconnect(String.valueOf(args.get("target_pin")))
+    );
+  }
+
   private McpStatelessServerFeatures.AsyncToolSpecification buildRunTicksTool() {
     return asyncTool(
       "run_simulation_ticks",
-      "Advance the global Circuitropolis simulation clock by 1 to 25 ticks across all 40 rooms. Locks active robots' breadboards into Field Mode until they enter a new room or reset_robot is called.",
+      "Advance the global Robotropolis simulation clock by 1 to 25 ticks across all 40 rooms. Locks active robots' breadboards into Field Mode until they enter a new room or reset_robot is called.",
       """
       {
-      "type": "object",
-      "required": ["ticks"],
-      "properties": {
-      "state_token": { "type": "string" },
-      "ticks": { "type": "integer", "minimum": 1, "maximum": 25 }
-      }
+        "type": "object",
+        "required": ["ticks"],
+        "properties": {
+          "state_token": { "type": "string" },
+          "ticks": { "type": "integer", "minimum": 1, "maximum": 25 }
+        }
       }
       """,
       (world, args) -> {
@@ -613,6 +644,7 @@ public final class OdysseyMcpServerFactory {
       .inputSchema(jsonMapper, jsonSchema)
       .outputSchema(jsonMapper, SHARED_OUTPUT_SCHEMA)
       .build();
+
     return McpStatelessServerFeatures.AsyncToolSpecification.builder()
       .tool(tool)
       .callHandler(
@@ -623,10 +655,12 @@ public final class OdysseyMcpServerFactory {
             String connectionId = String.valueOf(
               ctx.get(VertxStatelessMcpTransport.CTX_CONNECTION_ID)
             );
+
             Object rawToken = args.get("state_token");
             WorldState world = codec.decodeOrNew(
               rawToken != null ? String.valueOf(rawToken) : null
             );
+
             String feedback = action.apply(world, args);
             String nextToken = codec.encode(world);
             String telemetry = TarpitNarrator.formatStatelessResponse(
@@ -635,6 +669,7 @@ public final class OdysseyMcpServerFactory {
               nextToken,
               connectionId
             );
+
             RobotUnit active = world.getActiveRobot();
             boolean[] q = world.getMccQuadrants();
             Map<String, Object> structured = new LinkedHashMap<>();
@@ -652,6 +687,7 @@ public final class OdysseyMcpServerFactory {
             structured.put("bench_log", feedback);
             structured.put("recent_events", world.getRecentEvents());
             structured.put("telemetry", telemetry);
+
             return McpSchema.CallToolResult.builder()
               .content(List.of(new McpSchema.TextContent(telemetry)))
               .structuredContent(structured)

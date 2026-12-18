@@ -8,7 +8,7 @@ import java.util.*;
 
 public class WorldState {
 
-  private static final long TOKEN_TTL_SECONDS = 900L; // 15 minutes
+  private static final long TOKEN_TTL_SECONDS = 900L; // 15 minutes of inactivity
 
   private final long worldSeed;
   private final Map<String, RoomDefinition> rooms;
@@ -137,7 +137,7 @@ public class WorldState {
 
     refreshAllPostMoveSensors();
     recordEvent(
-      "Dropped into Circuitropolis Sewers (L1_ROBOT_BAY). Fleet online: SPARKY, CHECKERS, SCANNER."
+      "Dropped into Robotropolis Sewers (L1_ROBOT_BAY). Fleet online: SPARKY, CHECKERS, SCANNER."
     );
   }
 
@@ -195,8 +195,10 @@ public class WorldState {
     refreshAllPostMoveSensors();
 
     String msg = String.format(
-      "ROOM RESET: %s restored to full battery, breadboard reset to factory defaults, and repositioned to %s entry (%d,%d).",
+      "ROOM RESET: %s restored to %d/%d battery, breadboard reset to factory defaults (Workbench UNLOCKED), and repositioned to %s entry (%d,%d).",
       robotName,
+      RobotUnit.MAX_BATTERY,
+      RobotUnit.MAX_BATTERY,
       currentRoomId,
       safeEntry[0],
       safeEntry[1]
@@ -294,17 +296,45 @@ public class WorldState {
   }
 
   public String burnCustomChip(ChipPackage pkg) {
-    if (chipLibrary.size() >= 10) {
-      return "ERROR: Custom IC library full (max 10 burned chips).";
-    }
+    boolean replaced = chipLibrary.containsKey(pkg.chipName());
     chipLibrary.put(pkg.chipName(), pkg);
     return (
-      "Burned 8-pin Custom IC [" +
+      (replaced ? "Overwrote" : "Burned") +
+      " 8-pin Custom IC [" +
       pkg.chipName() +
-      "] with outputs: " +
+      "] (Library count: " +
+      chipLibrary.size() +
+      ") with outputs: " +
       pkg.chipName() +
       ":OUT_1 .. OUT_" +
       pkg.outputGateIds().size()
+    );
+  }
+
+  public String deleteCustomChip(String chipName) {
+    String upper = chipName.toUpperCase();
+    if ("CHIP_1".equals(upper)) {
+      return "ERROR: Canonical system chip [CHIP_1] cannot be deleted from the ROM library.";
+    }
+    if (chipLibrary.remove(upper) == null) {
+      return (
+        "ERROR: Custom IC [" +
+        upper +
+        "] not found in library. Available: " +
+        chipLibrary.keySet()
+      );
+    }
+
+    String prefix = upper + ":";
+    for (RobotUnit robot : robots.values()) {
+      robot.getInstalledChipNames().remove(upper);
+      robot.getChipInstanceMemory().remove(upper);
+      robot.getWires().removeIf(w -> w.sourcePin().startsWith(prefix));
+    }
+    return (
+      "Deleted custom IC [" +
+      upper +
+      "] from library (reclaimed state_token space and unseated from all robots)."
     );
   }
 
@@ -352,39 +382,48 @@ public class WorldState {
     tickTraceLog.clear();
     recentEvents.clear();
     int clamped = Math.max(1, Math.min(steps, 25));
+
     for (RobotUnit robot : robots.values()) {
       if (robot.isRemoteEnabled()) {
         robot.setWiringLocked(true);
       }
     }
+
     for (int i = 0; i < clamped; i++) {
       if (gameWon) break;
       globalTick++;
       if (turnstileTimer > 0) turnstileTimer--;
+
       int eventStartIdx = recentEvents.size();
+
       for (SentryEntity s : sentries) {
         s.patrolStep();
       }
+
       boolean globalAntennaPulse = robots
         .values()
         .stream()
         .anyMatch(r -> r.isHigh("ANTENNA_TX"));
       List<String> stepSummaries = new ArrayList<>();
+
       for (RobotUnit robot : robots.values()) {
         int startX = robot.getX();
         int startY = robot.getY();
         String startRoom = robot.getRoomId();
+
         Map<String, Boolean> sensors = readSensorsFor(
           robot,
           globalAntennaPulse
         );
         robot.evaluateTick(sensors, globalTick, chipLibrary);
+
         if (
           "L3_MAG_STORM_MAZE".equals(robot.getRoomId()) &&
           !"MAG_SHIELD".equals(robot.getHeldItem())
         ) {
           robot.rechargeBattery(-14);
         }
+
         if (robot.getBattery() <= 0) {
           recordEvent(
             "[" +
@@ -396,7 +435,9 @@ public class WorldState {
           stepSummaries.add(robot.getName() + "@STALLED(0batt)");
           continue;
         }
+
         moveAndInteract(robot);
+
         if (robot.isRemoteEnabled()) {
           List<String> highActuators = new ArrayList<>();
           for (String out : LogicEngine.OUTPUT_PINS) {
@@ -417,6 +458,7 @@ public class WorldState {
           );
         }
       }
+
       boolean anyInGateRoom = robots
         .values()
         .stream()
@@ -446,6 +488,7 @@ public class WorldState {
           );
         }
       }
+
       for (SentryEntity sentry : sentries) {
         for (RobotUnit robot : robots.values()) {
           if (sentry.catches(robot)) {
@@ -453,6 +496,7 @@ public class WorldState {
           }
         }
       }
+
       StringBuilder traceEntry = new StringBuilder();
       traceEntry
         .append("Tick ")
@@ -470,6 +514,7 @@ public class WorldState {
       }
       tickTraceLog.add(traceEntry.toString());
     }
+
     refreshAllPostMoveSensors();
   }
 
@@ -480,7 +525,6 @@ public class WorldState {
     int dy =
       (robot.isHigh("THRUST_S") ? 1 : 0) - (robot.isHigh("THRUST_N") ? 1 : 0);
 
-    // Level 4 Ventilation Shaft updraft ('^') pushes robot 1 tile North unless countering
     if (
       "L4_VENTILATION_SHAFT".equals(room.getId()) &&
       room.tileAt(robot.getX(), robot.getY()) == '^'
@@ -488,7 +532,6 @@ public class WorldState {
       dy -= 1;
     }
 
-    // Level 2 BART Train Car radio dispatch
     if (
       "L2_SUBWAY_TRAIN_CAR".equals(room.getId()) &&
       robot.isHigh("ANTENNA_TX") &&
@@ -516,7 +559,7 @@ public class WorldState {
       if (canPassRequirement(robot, link.requiredFlagOrItem())) {
         robot.setRoomId(link.targetRoom());
         robot.setPos(link.targetX(), link.targetY());
-        robot.setWiringLocked(false); // Entered new room: Workbench unlocked for next room's puzzle!
+        robot.setWiringLocked(false);
         recordEvent(
           "[" +
             robot.getName() +
@@ -540,7 +583,6 @@ public class WorldState {
       }
     }
 
-    // Level 5 Ford Pinto Towing ('P' pushed onto dynamic scale tile 'W' when GRABBER is HIGH)
     if (
       "L5_PINTO_GARAGE".equals(room.getId()) &&
       nextX == pintoX &&
@@ -600,8 +642,8 @@ public class WorldState {
     if (
       (landed == 'L' && globalTick % 2 == 0) || landed == 'V' || landed == 'M'
     ) {
-      robot.rechargeBattery(-1 * robot.maxBattery);
-      robot.loadFactoryWiring(); // Resets wiring & unlocks breadboard
+      robot.rechargeBattery(-RobotUnit.MAX_BATTERY);
+      robot.loadFactoryWiring();
       recordEvent(
         "[" +
           robot.getName() +
@@ -614,7 +656,6 @@ public class WorldState {
       return;
     }
 
-    // Grabber pickup / drop
     String posKey = robot.getRoomId() + ":" + robot.getX() + "," + robot.getY();
     if (robot.isHigh("GRABBER")) {
       if (robot.getHeldItem() == null && worldItems.containsKey(posKey)) {
@@ -637,7 +678,6 @@ public class WorldState {
           robot.getY() +
           ")"
       );
-
       if (
         landed == 'A' && "BLACK_CRYSTAL".equals(dropped) && !ampireNeutralized
       ) {
@@ -653,17 +693,15 @@ public class WorldState {
         recordEvent("SUBWAY_TOKEN accepted! Turnstile open for 8 ticks!");
       }
     }
-
-    // Room tile triggers
     if (landed == 'R') {
-      robot.rechargeBattery(robot.maxBattery);
+      robot.rechargeBattery(RobotUnit.MAX_BATTERY);
       recordEvent(
         "[" +
           robot.getName() +
           "] recharged to " +
-          robot.maxBattery +
+          RobotUnit.MAX_BATTERY +
           "/" +
-          robot.maxBattery +
+          RobotUnit.MAX_BATTERY +
           " at Crystal Recharging Station!"
       );
     } else if (landed == 'D' && "F12_BASE_FORM".equals(robot.getHeldItem())) {
@@ -702,16 +740,14 @@ public class WorldState {
       allSentriesDisabled = true;
       sentries.forEach(s -> s.setActive(false));
       recordEvent(
-        "MCC SENTRY KILL-SWITCH ACTIVATED! All Sentries across Circuitropolis permanently offline!"
+        "MCC SENTRY KILL-SWITCH ACTIVATED! All Sentries across Robotropolis permanently offline!"
       );
     } else if (landed == 'T' && "CRYSTAL".equals(robot.getHeldItem())) {
       gameWon = true;
       recordEvent(
-        "VICTORY! Escaped Circuitropolis via the Skyway Surface Transporter with the Resonance Crystal!"
+        "VICTORY! Escaped Robotropolis via the Skyway Surface Transporter with the Resonance Crystal!"
       );
     }
-
-    // MCC Quadrant Buttons (Q1-Q4)
     if (
       "L4_HIGH_VOLTAGE_ROOM".equals(room.getId()) &&
       landed == '1' &&
@@ -761,6 +797,7 @@ public class WorldState {
     }
     robot.setRoomId("L1_HOLDING_CELL");
     robot.setPos(2, 3);
+    robot.setWiringLocked(false);
     recordEvent(
       "ALERT: " +
         sentry.getId() +
@@ -837,13 +874,16 @@ public class WorldState {
     RoomDefinition room = rooms.get(robot.getRoomId());
     int x = robot.getX();
     int y = robot.getY();
+
     Map<String, Boolean> s = new HashMap<>();
     s.put("BUMP_N", room.tileAt(x, y - 1) == '#');
     s.put("BUMP_S", room.tileAt(x, y + 1) == '#');
     s.put("BUMP_E", room.tileAt(x + 1, y) == '#');
     s.put("BUMP_W", room.tileAt(x - 1, y) == '#');
+
     boolean jammed = "L5_DARK_MAZE".equals(room.getId());
     s.put("ANTENNA_RX", globalAntennaPulse);
+
     String hereItem = worldItems.get(robot.getRoomId() + ":" + x + "," + y);
     s.put(
       "CRYSTAL_SENSOR",
@@ -853,9 +893,11 @@ public class WorldState {
       "KEY_SENSOR",
       !jammed && hereItem != null && !hereItem.contains("CRYSTAL")
     );
+
     boolean sentryNear =
       !jammed && sentries.stream().anyMatch(se -> se.threatens(robot));
     s.put("SENTRY_RADAR", sentryNear);
+
     boolean mineNear =
       !jammed &&
       (room.tileAt(x + 1, y) == 'M' ||
@@ -922,17 +964,22 @@ public class WorldState {
   public JsonObject toJson() {
     JsonArray robotArr = new JsonArray();
     robots.values().forEach(r -> robotArr.add(r.toJson()));
+
     JsonArray sentryArr = new JsonArray();
     sentries.forEach(s -> sentryArr.add(s.toJson()));
+
     JsonObject itemsObj = new JsonObject();
     worldItems.forEach(itemsObj::put);
+
     JsonArray chipsArr = new JsonArray();
     chipLibrary.values().forEach(c -> chipsArr.add(c.toJson()));
+
     JsonArray quadArr = new JsonArray()
       .add(mccQuadrants[0])
       .add(mccQuadrants[1])
       .add(mccQuadrants[2])
       .add(mccQuadrants[3]);
+
     return new JsonObject()
       .put(
         "expiresAtEpochSec",
@@ -970,6 +1017,7 @@ public class WorldState {
       );
       return expiredReset;
     }
+
     long seed = j.getLong("worldSeed", new SecureRandom().nextLong());
     WorldState ws = new WorldState(seed, false);
     ws.activeRobotName = j.getString("activeRobot", "SPARKY");
@@ -986,37 +1034,44 @@ public class WorldState {
     ws.skybridgeActive = j.getBoolean("skybridgeActive", false);
     ws.pintoWeighed = j.getBoolean("pintoWeighed", false);
     ws.gameWon = j.getBoolean("gameWon", false);
+
     ws.recentEvents.clear();
     j.getJsonArray("recentEvents", new JsonArray()).forEach(o ->
       ws.recentEvents.add(String.valueOf(o))
     );
+
     JsonArray quadArr = j.getJsonArray("mccQuadrants", new JsonArray());
     for (int i = 0; i < Math.min(4, quadArr.size()); i++) {
-      Object val = quadArr.getBoolean(i);
-      ws.mccQuadrants[i] = val instanceof Boolean ? (Boolean) val : false;
+      Boolean val = quadArr.getBoolean(i);
+      ws.mccQuadrants[i] = val != null && val;
     }
+
     ws.robots.clear();
     JsonArray robotArr = j.getJsonArray("robots", new JsonArray());
     for (int i = 0; i < robotArr.size(); i++) {
       RobotUnit r = RobotUnit.fromJson(robotArr.getJsonObject(i));
       ws.robots.put(r.getName(), r);
     }
+
     ws.sentries.clear();
     JsonArray sentryArr = j.getJsonArray("sentries", new JsonArray());
     for (int i = 0; i < sentryArr.size(); i++) {
       ws.sentries.add(SentryEntity.fromJson(sentryArr.getJsonObject(i)));
     }
+
     ws.worldItems.clear();
     JsonObject itemsObj = j.getJsonObject("worldItems", new JsonObject());
     itemsObj.forEach(e ->
       ws.worldItems.put(e.getKey(), String.valueOf(e.getValue()))
     );
+
     ws.chipLibrary.clear();
     JsonArray chipsArr = j.getJsonArray("chipLibrary", new JsonArray());
     for (int i = 0; i < chipsArr.size(); i++) {
       ChipPackage pkg = ChipPackage.fromJson(chipsArr.getJsonObject(i));
       ws.chipLibrary.put(pkg.chipName(), pkg);
     }
+
     return ws;
   }
 
@@ -1025,7 +1080,7 @@ public class WorldState {
   }
 
   public List<String> getTickTraceLog() {
-    return tickTraceLog;
+    return Collections.unmodifiableList(tickTraceLog);
   }
 
   public RobotUnit getActiveRobot() {
