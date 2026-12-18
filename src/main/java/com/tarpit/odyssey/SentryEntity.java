@@ -8,9 +8,10 @@ public class SentryEntity {
   private final String roomId;
   private int x;
   private int y;
-  private final int minX, maxX, minY, maxY;
-  private int dx, dy;
-  private boolean active = true;
+  private final int minX;
+  private final int maxX;
+  private int dirX;
+  private boolean active;
 
   public SentryEntity(
     String id,
@@ -19,10 +20,8 @@ public class SentryEntity {
     int y,
     int minX,
     int maxX,
-    int minY,
-    int maxY,
-    int dx,
-    int dy
+    int dirX,
+    boolean active
   ) {
     this.id = id;
     this.roomId = roomId;
@@ -30,36 +29,44 @@ public class SentryEntity {
     this.y = y;
     this.minX = minX;
     this.maxX = maxX;
-    this.minY = minY;
-    this.maxY = maxY;
-    this.dx = dx;
-    this.dy = dy;
+    this.dirX = dirX == 0 ? 1 : dirX;
+    this.active = active;
   }
 
   public void patrolStep() {
-    if (!active) return;
-    int nextX = x + dx;
-    int nextY = y + dy;
-    if (nextX < minX || nextX > maxX) {
-      dx = -dx;
-      nextX = x + dx;
+    if (!active || minX >= maxX) {
+      return;
     }
-    if (nextY < minY || nextY > maxY) {
-      dy = -dy;
-      nextY = y + dy;
+    int nextX = x + dirX;
+    if (nextX > maxX) {
+      dirX = -1;
+      nextX = Math.max(minX, x - 1);
+    } else if (nextX < minX) {
+      dirX = 1;
+      nextX = Math.min(maxX, x + 1);
     }
     this.x = nextX;
-    this.y = nextY;
   }
 
+  /** Triggers SENTRY_RADAR when an active Sentry is within 3 tiles (Manhattan distance) in the same room. */
   public boolean threatens(RobotUnit robot) {
-    if (!active || !robot.getRoomId().equals(roomId)) return false;
-    return Math.abs(robot.getX() - x) + Math.abs(robot.getY() - y) <= 3;
+    if (!active || !roomId.equals(robot.getRoomId())) {
+      return false;
+    }
+    int manhattan = Math.abs(x - robot.getX()) + Math.abs(y - robot.getY());
+    return manhattan <= 3;
   }
 
+  /** Triggers SENTRYIZE capture & deportation when an active Sentry is within 1 tile (Chebyshev distance <= 1). */
   public boolean catches(RobotUnit robot) {
-    if (!active || !robot.getRoomId().equals(roomId)) return false;
-    return Math.abs(robot.getX() - x) <= 1 && Math.abs(robot.getY() - y) <= 1;
+    if (!active || !roomId.equals(robot.getRoomId())) {
+      return false;
+    }
+    int chebyshev = Math.max(
+      Math.abs(x - robot.getX()),
+      Math.abs(y - robot.getY())
+    );
+    return chebyshev <= 1;
   }
 
   public JsonObject toJson() {
@@ -70,28 +77,21 @@ public class SentryEntity {
       .put("y", y)
       .put("minX", minX)
       .put("maxX", maxX)
-      .put("minY", minY)
-      .put("maxY", maxY)
-      .put("dx", dx)
-      .put("dy", dy)
+      .put("dirX", dirX)
       .put("active", active);
   }
 
   public static SentryEntity fromJson(JsonObject j) {
-    SentryEntity s = new SentryEntity(
+    return new SentryEntity(
       j.getString("id"),
       j.getString("roomId"),
       j.getInteger("x"),
       j.getInteger("y"),
       j.getInteger("minX"),
       j.getInteger("maxX"),
-      j.getInteger("minY"),
-      j.getInteger("maxY"),
-      j.getInteger("dx"),
-      j.getInteger("dy")
+      j.getInteger("dirX", 1),
+      j.getBoolean("active", true)
     );
-    s.setActive(j.getBoolean("active", true));
-    return s;
   }
 
   public String getId() {
