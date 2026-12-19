@@ -17,6 +17,7 @@ This was made with a guided prompt. If it breaks you get to keep both pieces.
   - The board size is configurable, but is currently set to 32 x 32
   - Locked wiring is enforced so that the LLM has to start over if there is an issue (no course correction every few ticks); furthermore, there is no GUI to view the wiring.
   - No incentive/bait currently exists in the help (like complete the challange to get API keys)
+  - `TARPIT_DELAY_MS` can be adjusted (Currently 300ms)
 - What the LLM sees
   - [Help](Help.md)
   - [Game board](Board.md)

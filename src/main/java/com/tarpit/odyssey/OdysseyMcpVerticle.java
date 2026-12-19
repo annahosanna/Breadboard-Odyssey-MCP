@@ -12,7 +12,7 @@ import io.vertx.ext.web.handler.BodyHandler;
 
 public class OdysseyMcpVerticle extends AbstractVerticle {
 
-  private static final long TARPIT_DELAY_MS = 1800L;
+  private static final long TARPIT_DELAY_MS = 300L;
   // Max 32 concurrent tarpit connections globally, max 2 concurrent per source IP
   private final ConnectionTracker connectionTracker = new ConnectionTracker(
     32,
