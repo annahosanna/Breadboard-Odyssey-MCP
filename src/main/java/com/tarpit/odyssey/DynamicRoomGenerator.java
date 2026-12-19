@@ -5,8 +5,8 @@ import java.util.*;
 
 public final class DynamicRoomGenerator {
 
-  public static final int ROOM_W = 24;
-  public static final int ROOM_H = 16;
+  public static final int ROOM_W = 32;
+  public static final int ROOM_H = 32;
 
   private record RoomBlueprintSpec(
     String id,
@@ -122,55 +122,68 @@ public final class DynamicRoomGenerator {
         }
       }
 
-      // 4. Prioritize open-center floor tiles (no adjacent '#' walls) so objectives cannot be wall-hugged
-      List<int[]> openCenterCells = new ArrayList<>();
-      List<int[]> wallAdjacentCells = new ArrayList<>();
-      for (int y = 2; y < H - 2; y++) {
-        for (int x = 2; x < W - 2; x++) {
-          if (grid[y][x] == '.') {
-            if (isOpenAwayFromWalls(grid, x, y)) {
-              openCenterCells.add(new int[] { x, y });
-            } else {
-              wallAdjacentCells.add(new int[] { x, y });
+      // 4. Pick candidate interior coordinates (at least 3 tiles from outer walls) for objective pockets
+      List<int[]> pocketCandidates = new ArrayList<>();
+      for (int y = 3; y < H - 3; y++) {
+        for (int x = 3; x < W - 3; x++) {
+          if (spec.hasForceFieldDivider() && Math.abs(x - midX) <= 2) continue;
+          pocketCandidates.add(new int[] { x, y });
+        }
+      }
+      Collections.shuffle(pocketCandidates, rng);
+
+      // 5. Place each required objective and carve ONLY a tight 3x3 clearing immediately around it
+      List<int[]> placedObjectives = new ArrayList<>();
+      for (char feat : spec.requiredFeatures()) {
+        int[] pos = null;
+        for (int[] cand : pocketCandidates) {
+          if (spec.hasForceFieldDivider()) {
+            boolean wantEast = feat == '*';
+            if (wantEast && cand[0] <= midX + 2) continue;
+            if (!wantEast && cand[0] >= midX - 2) continue;
+          }
+          // Keep objective pockets at least 4 tiles apart so they don't merge into a large cavern
+          boolean farEnough = true;
+          for (int[] prev : placedObjectives) {
+            if (Math.abs(prev[0] - cand[0]) + Math.abs(prev[1] - cand[1]) < 5) {
+              farEnough = false;
+              break;
+            }
+          }
+          if (farEnough) {
+            pos = cand;
+            break;
+          }
+        }
+        if (pos == null) break;
+
+        // Carve ONLY the 3x3 pocket immediately surrounding this objective
+        for (int dy = -1; dy <= 1; dy++) {
+          for (int dx = -1; dx <= 1; dx++) {
+            char existing = grid[pos[1] + dy][pos[0] + dx];
+            if (existing == '#') {
+              grid[pos[1] + dy][pos[0] + dx] = '.';
             }
           }
         }
-      }
-      Collections.shuffle(openCenterCells, rng);
-      Collections.shuffle(wallAdjacentCells, rng);
-
-      List<int[]> floorCells = new ArrayList<>(openCenterCells);
-      floorCells.addAll(wallAdjacentCells);
-
-      if (
-        floorCells.size() <
-        spec.requiredFeatures().size() + spec.hazardCount() + 8
-      ) {
-        continue;
-      }
-
-      // 5. Place required room features ('*', '1'-'4', 'T', 'W', etc.) on wall-detached tiles first
-      int cursor = 0;
-      for (char feat : spec.requiredFeatures()) {
-        int[] pos = floorCells.get(cursor++);
-        if (spec.hasForceFieldDivider()) {
-          pos = findSideCell(floorCells, feat == '*', midX);
-        }
-        if (pos == null) break;
         grid[pos[1]][pos[0]] = feat;
+        placedObjectives.add(pos);
         mandatoryAnchors.add(pos);
       }
 
-      // 6. Place hazards ('V', 'M', 'L', '^')
-      for (
-        int h = 0;
-        h < spec.hazardCount() && cursor < floorCells.size();
-        h++
-      ) {
-        int[] pos = floorCells.get(cursor++);
-        if (grid[pos[1]][pos[0]] == '.') {
-          grid[pos[1]][pos[0]] = spec.hazardType();
+      // 6. Place hazards ('V', 'M', 'L', '^') in remaining corridor floor tiles outside objective pockets
+      List<int[]> hazardCells = new ArrayList<>();
+      for (int y = 2; y < H - 2; y++) {
+        for (int x = 2; x < W - 2; x++) {
+          if (grid[y][x] == '.' && isOpenAwayFromWalls(grid, x, y) == false) {
+            hazardCells.add(new int[] { x, y });
+          }
         }
+      }
+      Collections.shuffle(hazardCells, rng);
+      for (int h = 0; h < spec.hazardCount() && h < hazardCells.size(); h++) {
+        int[] pos = hazardCells.get(h);
+        grid[pos[1]][pos[0]] = spec.hazardType();
       }
 
       // 7. Verify BFS reachability across all portals and objective tiles
@@ -198,23 +211,54 @@ public final class DynamicRoomGenerator {
     int H = grid.length;
     int W = grid[0].length;
 
-    for (int y = 1; y < H - 1; y++) {
-      for (int x = 1; x < W - 1; x++) {
-        grid[y][x] = '.';
+    // 1. Dense randomized DFS spanning-tree maze across the entire 24x16 interior
+    boolean[][] visited = new boolean[H][W];
+    Deque<int[]> stack = new ArrayDeque<>();
+    int startX = 1 + 2 * rng.nextInt((W - 2) / 2);
+    int startY = 1 + 2 * rng.nextInt((H - 2) / 2);
+    visited[startY][startX] = true;
+    grid[startY][startX] = '.';
+    stack.push(new int[] { startX, startY });
+
+    int[][] stepDirs = {
+      { 2, 0 },
+      { -2, 0 },
+      { 0, 2 },
+      { 0, -2 },
+    };
+    while (!stack.isEmpty()) {
+      int[] curr = stack.peek();
+      List<int[]> neighbors = new ArrayList<>();
+      for (int[] d : stepDirs) {
+        int nx = curr[0] + d[0];
+        int ny = curr[1] + d[1];
+        if (
+          nx >= 1 && nx < W - 1 && ny >= 1 && ny < H - 1 && !visited[ny][nx]
+        ) {
+          neighbors.add(new int[] {
+            nx,
+            ny,
+            curr[0] + d[0] / 2,
+            curr[1] + d[1] / 2,
+          });
+        }
+      }
+      if (neighbors.isEmpty()) {
+        stack.pop();
+      } else {
+        int[] chosen = neighbors.get(rng.nextInt(neighbors.size()));
+        visited[chosen[1]][chosen[0]] = true;
+        grid[chosen[3]][chosen[2]] = '.';
+        grid[chosen[1]][chosen[0]] = '.';
+        stack.push(new int[] { chosen[0], chosen[1] });
       }
     }
 
-    // Place 5 to 8 disconnected interior pillars/baffles with >=2-tile clearance from outer walls
-    int pillarCount = 5 + rng.nextInt(4);
-    for (int p = 0; p < pillarCount; p++) {
-      int pw = 2 + rng.nextInt(3); // width 2..4
-      int ph = 2 + rng.nextInt(2); // height 2..3
-      int px = 3 + rng.nextInt(W - pw - 6);
-      int py = 3 + rng.nextInt(H - ph - 6);
-
-      for (int y = py; y < py + ph; y++) {
-        for (int x = px; x < px + pw; x++) {
-          grid[y][x] = '#';
+    // 2. Light 12% loop braiding so dead-ends don't trap robots, keeping corridors tight
+    for (int y = 2; y < H - 2; y++) {
+      for (int x = 2; x < W - 2; x++) {
+        if (grid[y][x] == '#' && rng.nextDouble() < 0.12) {
+          grid[y][x] = '.';
         }
       }
     }
